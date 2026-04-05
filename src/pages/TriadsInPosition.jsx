@@ -27,7 +27,7 @@ const GROUPS = [
 
 export default function TriadsInPosition() {
   return (
-    <div>
+    <div className="w-full min-w-0 max-w-full">
       <h2 className="text-lg font-semibold text-gray-700 mb-1 uppercase tracking-wide">
         Triads in Position — Natural Minor · A · D · G
       </h2>
@@ -43,9 +43,14 @@ export default function TriadsInPosition() {
             <h3 className="text-base font-bold text-gray-900 mb-4">
               A string = <span className="font-mono">{aStringDegree}</span>
             </h3>
-            <div className="grid grid-cols-3 gap-6">
+            <div className="flex flex-wrap gap-6 sm:gap-x-8 gap-y-8 items-start justify-start">
               {chords.map((chord) => (
-                <ChordDiagram key={chord.name} chord={chord} />
+                <div
+                  key={chord.name}
+                  className="flex min-w-0 w-full max-w-full flex-col items-stretch sm:w-fit sm:min-w-[17rem]"
+                >
+                  <ChordDiagram chord={chord} />
+                </div>
               ))}
             </div>
           </div>

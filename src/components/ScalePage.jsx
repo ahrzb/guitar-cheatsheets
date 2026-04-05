@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import TwoStringFretboard from './TwoStringFretboard';
 import { warpPattern } from '../utils/warpPattern';
 
@@ -26,42 +27,51 @@ export default function ScalePage({
   const warped = patterns.map(warpPattern);
 
   return (
-    <div>
+    <div className="w-full min-w-0 max-w-full">
       <h2 className="text-lg font-semibold text-gray-700 mb-6 uppercase tracking-wide">
         {title}
       </h2>
 
-      <div className="grid grid-cols-[auto_1fr_1fr] gap-x-8 gap-y-6 items-center">
-        <div />
-        <div className="text-sm font-semibold text-gray-500 uppercase tracking-wide">Standard ({stringInterval}st)</div>
-        <div className="text-sm font-semibold text-gray-500 uppercase tracking-wide">G–B Warp (4st)</div>
+      <div className="w-full min-w-0 overflow-x-auto pb-2 [-webkit-overflow-scrolling:touch]">
+        <div
+          className="grid gap-x-4 md:gap-x-8 gap-y-6 items-start w-full min-w-[min(100%,34rem)] md:min-w-0
+            [grid-template-columns:auto_minmax(0,1fr)_minmax(0,1fr)]"
+        >
+          <div />
+          <div className="text-sm font-semibold text-gray-500 uppercase tracking-wide min-w-0">
+            Standard ({stringInterval}st)
+          </div>
+          <div className="text-sm font-semibold text-gray-500 uppercase tracking-wide min-w-0">
+            G–B Warp (4st)
+          </div>
 
-        {patterns.map((pattern, i) => (
-          <>
-            <div key={`label-${i}`} className="text-sm font-semibold text-gray-500 self-start pt-3">
-              {pattern.name}
-            </div>
-            <div key={`normal-${i}`}>
-              <TwoStringFretboard
-                patterns={[{ ...pattern, name: '' }]}
-                stringInterval={stringInterval}
-                minFret={minFret}
-                maxFret={maxFret}
-                showLegend={false}
-              />
-            </div>
-            <div key={`warp-${i}`}>
-              <TwoStringFretboard
-                patterns={[{ ...warped[i], name: '' }]}
-                stringInterval={4}
-                minFret={warpMinFret}
-                maxFret={warpMaxFret}
-                showValidation={false}
-                showLegend={false}
-              />
-            </div>
-          </>
-        ))}
+          {patterns.map((pattern, i) => (
+            <Fragment key={pattern.name ?? i}>
+              <div className="text-sm font-semibold text-gray-500 self-start pt-3 min-w-0">
+                {pattern.name}
+              </div>
+              <div className="min-w-0">
+                <TwoStringFretboard
+                  patterns={[{ ...pattern, name: '' }]}
+                  stringInterval={stringInterval}
+                  minFret={minFret}
+                  maxFret={maxFret}
+                  showLegend={false}
+                />
+              </div>
+              <div className="min-w-0">
+                <TwoStringFretboard
+                  patterns={[{ ...warped[i], name: '' }]}
+                  stringInterval={4}
+                  minFret={warpMinFret}
+                  maxFret={warpMaxFret}
+                  showValidation={false}
+                  showLegend={false}
+                />
+              </div>
+            </Fragment>
+          ))}
+        </div>
       </div>
 
       {/* Shared legend */}

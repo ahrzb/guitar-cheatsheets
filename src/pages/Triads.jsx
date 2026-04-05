@@ -1,5 +1,11 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import ChordDiagram from '../components/ChordDiagram';
+import {
+  layoutRootPositionADG,
+  layoutVoicingADG,
+  rootPositionTones,
+  rotateVoicingLeft,
+} from '../utils/voicingADG';
 
 // Three-note triads on strings A · D · G
 // centered: true — A string is always at col 0; negative = toward nut, positive = toward bridge.
@@ -42,28 +48,69 @@ function makeRoman(degIdx, quality) {
     case 'Sus2':        return r + 'sus2';
     case 'Sus4':        return r + 'sus4';
     case 'Dominant 7':  return r + '7';
+    case 'Major 7':     return r + 'maj7';
+    case 'Minor 7':     return r.toLowerCase() + '7';
+    case 'Minor-major 7': return r.toLowerCase() + 'maj7';
     default:            return r;
   }
 }
 
-// Returns a labels array with scale-degree names instead of chord-relative names
-function toScaleLabels(shape, modeData, filterDeg) {
-  if (!modeData || filterDeg === null) return shape.labels;
-  const aInt     = LABEL_ST[shape.labels[1]];
-  const aPitch   = modeData.intervals[filterDeg];
-  const rootPitch = (aPitch - aInt + 12) % 12;
-  const out = [...shape.labels];
-  for (const si of [1, 2, 3]) {
-    const lbl = shape.labels[si];
-    if (!lbl) continue;
-    const notePitch  = (rootPitch + LABEL_ST[lbl]) % 12;
-    const degIdx     = modeData.intervals.indexOf(notePitch);
-    out[si] = degIdx !== -1 ? modeData.degrees[degIdx] : lbl;
-  }
-  return out;
+/** Diatonic triad on this scale step → harmonic-analysis Roman (i, ii°, III, …). */
+function diatonicTriadRoman(modeIntervals, rootIdx) {
+  const r = ((rootIdx % 7) + 7) % 7;
+  const p0 = modeIntervals[r];
+  const p1 = modeIntervals[(r + 2) % 7];
+  const p2 = modeIntervals[(r + 4) % 7];
+  const third = (p1 - p0 + 12) % 12;
+  const fifth = (p2 - p0 + 12) % 12;
+  const num = ROMAN[r];
+  if (third === 3 && fifth === 7) return num.toLowerCase();
+  if (third === 4 && fifth === 7) return num;
+  if (third === 3 && fifth === 6) return `${num.toLowerCase()}°`;
+  if (third === 4 && fifth === 8) return `${num}+`;
+  return num.toLowerCase();
 }
 
-// Returns [{degreeIdx, roman}] for each scale position where this shape is diatonic
+/** Movable A·D·G shape from voicing layout (drops engine debug fields). */
+function adgShape(name, layout) {
+  return {
+    name,
+    frets: layout.frets,
+    labels: layout.labels,
+    displayStrings: S,
+    centered: true,
+  };
+}
+
+const defaultLayoutOpts = {};
+
+/** Root + 1st + 2nd inversion (close voicing rotation on A·D·G). */
+function adgThreePositionsSorted(intervals, labels, layoutOpts = defaultLayoutOpts) {
+  const rootTones = rootPositionTones(intervals, labels);
+  const inv1 = rotateVoicingLeft(rootTones);
+  const inv2 = rotateVoicingLeft(inv1);
+  return [
+    adgShape('Root pos.', layoutRootPositionADG({ tones: rootTones, ...layoutOpts })),
+    adgShape('1st inv.', layoutVoicingADG({ tones: inv1, ...layoutOpts })),
+    adgShape('2nd inv.', layoutVoicingADG({ tones: inv2, ...layoutOpts })),
+  ];
+}
+
+/** Same for arbitrary string-order root tones (e.g. 1–5–2) with root on A (first tone = 0). */
+function adgThreePositionsStringOrder(tonesRoot, layoutOpts = defaultLayoutOpts) {
+  if (tonesRoot[0].semitones !== 0) {
+    throw new Error('adgThreePositionsStringOrder: root tone on A must be semitone 0');
+  }
+  const inv1 = rotateVoicingLeft(tonesRoot);
+  const inv2 = rotateVoicingLeft(inv1);
+  return [
+    adgShape('Root pos.', layoutRootPositionADG({ tones: tonesRoot, ...layoutOpts })),
+    adgShape('1st inv.', layoutVoicingADG({ tones: inv1, ...layoutOpts })),
+    adgShape('2nd inv.', layoutVoicingADG({ tones: inv2, ...layoutOpts })),
+  ];
+}
+
+// Returns diatonic placements: degreeIdx = scale degree on A string; rootIdx = chord root's scale degree (Roman class).
 function getDiatonicMatches(shape, qualityName, modeIntervals) {
   const aInt  = LABEL_ST[shape.labels[1]];          // A string's interval above chord root
   const notes = [1, 2, 3].map(i => LABEL_ST[shape.labels[i]]); // all chord intervals above root
@@ -78,9 +125,68 @@ function getDiatonicMatches(shape, qualityName, modeIntervals) {
 
     if (!notes.every(ci => modeIntervals.includes((rootPitch + ci) % 12))) continue;
 
-    matches.push({ degreeIdx: di, roman: makeRoman(rootIdx, qualityName) });
+    matches.push({
+      degreeIdx: di,
+      rootIdx,
+      roman: makeRoman(rootIdx, qualityName),
+    });
   }
   return matches;
+}
+
+/** Pitch class from tonic → default spelling when not in the mode (parallel naming). */
+const CHROMATIC_DEGREE_FROM_TONIC = ['1', 'b2', '2', 'b3', '3', '4', 'b5', '5', 'b6', '6', 'b7', '7'];
+
+function chromaticLabelFromTonic(pc) {
+  return CHROMATIC_DEGREE_FROM_TONIC[((pc % 12) + 12) % 12];
+}
+
+/** Fret span: highest − lowest among played strings (numeric frets only; open string = 0). */
+function fretSpread(shape) {
+  const nums = shape.frets.filter((f) => typeof f === 'number');
+  if (nums.length === 0) return 0;
+  return Math.max(...nums) - Math.min(...nums);
+}
+
+/** `1 · 3 · 5` → `1·3·5` */
+function compactFormula(formula) {
+  return formula.replace(/\s*·\s*/g, '·');
+}
+
+/** Root pos. → R, 1st inv. → 1st, … */
+function shortVoicing(shapeName) {
+  switch (shapeName) {
+    case 'Root pos.':
+      return 'R';
+    case '1st inv.':
+      return '1st';
+    case '2nd inv.':
+      return '2nd';
+    default:
+      return shapeName;
+  }
+}
+
+// Key-aware scale degrees per string (dots). Requires mode + which scale degree is on A.
+// Non-diatonic tones still get a label; ChordDiagram grays them out via scaleDotInScale.
+function toScaleLabels(shape, modeData, filterDeg) {
+  if (!modeData || filterDeg === null) return null;
+  const aInt = LABEL_ST[shape.labels[1]];
+  if (aInt === undefined) return null;
+  const aPitch = modeData.intervals[filterDeg];
+  const rootPitch = (aPitch - aInt + 12) % 12;
+  const labels = [...shape.labels];
+  /** @type {(boolean|null)[]} */ const inScale = Array(6).fill(null);
+  for (const si of [1, 2, 3]) {
+    const lbl = shape.labels[si];
+    if (!lbl) continue;
+    const notePitch = (rootPitch + LABEL_ST[lbl]) % 12;
+    const degIdx = modeData.intervals.indexOf(notePitch);
+    const diatonic = degIdx !== -1;
+    labels[si] = diatonic ? modeData.degrees[degIdx] : chromaticLabelFromTonic(notePitch);
+    inScale[si] = diatonic;
+  }
+  return { scaleDotLabels: labels, scaleDotInScale: inScale };
 }
 
 // ── Chord data ─────────────────────────────────────────────────────────────────
@@ -89,78 +195,248 @@ const QUALITIES = [
   {
     name: 'Major',
     formula: '1 · 3 · 5',
-    shapes: [
-      { name: 'Root pos.', frets: ['x', 4, 3, 1, 'x', 'x'], labels: [null, '1', '3',  '5',  null, null], displayStrings: S, centered: true },
-      { name: '1st inv.',  frets: ['x', 3, 1, 1, 'x', 'x'], labels: [null, '3', '5',  '1',  null, null], displayStrings: S, centered: true },
-      { name: '2nd inv.',  frets: ['x', 2, 2, 1, 'x', 'x'], labels: [null, '5', '1',  '3',  null, null], displayStrings: S, centered: true },
-    ],
+    shapes: adgThreePositionsSorted([0, 4, 7], ['1', '3', '5']),
   },
   {
     name: 'Minor',
     formula: '1 · b3 · 5',
-    shapes: [
-      { name: 'Root pos.', frets: ['x', 4, 2, 1, 'x', 'x'], labels: [null, '1',  'b3', '5',  null, null], displayStrings: S, centered: true },
-      { name: '1st inv.',  frets: ['x', 2, 1, 1, 'x', 'x'], labels: [null, 'b3', '5',  '1',  null, null], displayStrings: S, centered: true },
-      { name: '2nd inv.',  frets: ['x', 3, 3, 1, 'x', 'x'], labels: [null, '5',  '1',  'b3', null, null], displayStrings: S, centered: true },
-    ],
+    shapes: adgThreePositionsSorted([0, 3, 7], ['1', 'b3', '5']),
   },
   {
     name: 'Diminished',
     formula: '1 · b3 · b5',
-    shapes: [
-      { name: 'Root pos.', frets: ['x', 5, 3, 1, 'x', 'x'], labels: [null, '1',  'b3', 'b5', null, null], displayStrings: S, centered: true },
-      { name: '1st inv.',  frets: ['x', 3, 1, 2, 'x', 'x'], labels: [null, 'b3', 'b5', '1',  null, null], displayStrings: S, centered: true },
-      { name: '2nd inv.',  frets: ['x', 2, 3, 1, 'x', 'x'], labels: [null, 'b5', '1',  'b3', null, null], displayStrings: S, centered: true },
-    ],
+    shapes: adgThreePositionsSorted([0, 3, 6], ['1', 'b3', 'b5']),
   },
   {
     name: 'Augmented',
     formula: '1 · 3 · #5',
-    shapes: [
-      { name: 'Root pos.', frets: ['x', 5, 4, 3, 'x', 'x'], labels: [null, '1', '3',  '#5', null, null], displayStrings: S, centered: true },
-      { name: '1st inv.',  frets: ['x', 4, 3, 2, 'x', 'x'], labels: [null, '3', '#5', '1',  null, null], displayStrings: S, centered: true },
-      { name: '2nd inv.',  frets: ['x', 3, 2, 1, 'x', 'x'], labels: [null, '#5','1',  '3',  null, null], displayStrings: S, centered: true },
-    ],
+    shapes: adgThreePositionsSorted([0, 4, 8], ['1', '3', '#5']),
   },
   {
     name: 'Sus2',
     formula: '1 · 2 · 5',
-    shapes: [
-      { name: 'Root pos.', frets: ['x', 5, 2, 2, 'x', 'x'], labels: [null, '1', '2', '5', null, null], displayStrings: S, centered: true },
-      { name: '1st inv.',  frets: ['x', 5, 7, 7, 'x', 'x'], labels: [null, '2', '5', '1', null, null], displayStrings: S, centered: true },
-      { name: '2nd inv.',  frets: ['x', 5, 2, 7, 'x', 'x'], labels: [null, '5', '2', '1', null, null], displayStrings: S, centered: true },
-    ],
-  },
-  {
-    name: 'Dominant 7',
-    formula: '1 · 3 · b7',
-    shapes: [
-      { name: 'Root pos.', frets: ['x', 5, 4, 5,  'x', 'x'], labels: [null, '1',  '3',  'b7', null, null], displayStrings: S, centered: true },
-      { name: '1st inv.',  frets: ['x', 5, 10, 7, 'x', 'x'], labels: [null, '3',  'b7', '1',  null, null], displayStrings: S, centered: true },
-      { name: '2nd inv.',  frets: ['x', 5, 4, 7,  'x', 'x'], labels: [null, 'b7', '3',  '1',  null, null], displayStrings: S, centered: true },
-    ],
+    shapes: adgThreePositionsSorted([0, 2, 7], ['1', '2', '5']),
   },
   {
     name: 'Sus4',
     formula: '1 · 4 · 5',
-    shapes: [
-      { name: 'Root pos.', frets: ['x', 5, 5, 2, 'x', 'x'], labels: [null, '1', '4', '5', null, null], displayStrings: S, centered: true },
-      { name: '1st inv.',  frets: ['x', 5, 7, 7, 'x', 'x'], labels: [null, '4', '5', '1', null, null], displayStrings: S, centered: true },
-      { name: '2nd inv.',  frets: ['x', 5, 5, 7, 'x', 'x'], labels: [null, '5', '4', '1', null, null], displayStrings: S, centered: true },
-    ],
+    shapes: adgThreePositionsSorted([0, 5, 7], ['1', '4', '5']),
+  },
+  {
+    name: 'Dominant 7',
+    formula: '1 · 3 · b7 (no 5th)',
+    shapes: adgThreePositionsSorted([0, 4, 10], ['1', '3', 'b7']),
+  },
+  {
+    name: 'Major 7',
+    formula: '1 · 3 · 7 (no 5th)',
+    shapes: adgThreePositionsSorted([0, 4, 11], ['1', '3', '7']),
+  },
+  {
+    name: 'Minor 7',
+    formula: '1 · b3 · b7 (no 5th)',
+    shapes: adgThreePositionsSorted([0, 3, 10], ['1', 'b3', 'b7']),
+  },
+  {
+    name: 'Minor-major 7',
+    formula: '1 · b3 · 7 (no 5th)',
+    shapes: adgThreePositionsSorted([0, 3, 11], ['1', 'b3', '7']),
+  },
+  {
+    name: 'Power add2',
+    formula: '1 · 5 · 2',
+    shapes: adgThreePositionsStringOrder([
+      { semitones: 0, label: '1' },
+      { semitones: 7, label: '5' },
+      { semitones: 2, label: '2' },
+    ]),
+  },
+  {
+    name: 'Power add4',
+    formula: '1 · 5 · 4',
+    shapes: adgThreePositionsStringOrder([
+      { semitones: 0, label: '1' },
+      { semitones: 7, label: '5' },
+      { semitones: 5, label: '4' },
+    ]),
+  },
+  {
+    name: 'Power add6',
+    formula: '1 · 5 · 6',
+    shapes: adgThreePositionsStringOrder([
+      { semitones: 0, label: '1' },
+      { semitones: 7, label: '5' },
+      { semitones: 9, label: '6' },
+    ]),
+  },
+  {
+    name: 'Power add♭7',
+    formula: '1 · 5 · b7',
+    shapes: adgThreePositionsStringOrder([
+      { semitones: 0, label: '1' },
+      { semitones: 7, label: '5' },
+      { semitones: 10, label: 'b7' },
+    ]),
+  },
+  {
+    name: 'Power add7',
+    formula: '1 · 5 · 7',
+    shapes: adgThreePositionsStringOrder([
+      { semitones: 0, label: '1' },
+      { semitones: 7, label: '5' },
+      { semitones: 11, label: '7' },
+    ]),
+  },
+  {
+    name: 'Major cluster',
+    formula: '1 · 2 · 3',
+    shapes: adgThreePositionsSorted([0, 2, 4], ['1', '2', '3']),
+  },
+  {
+    name: 'Minor cluster',
+    formula: '1 · 2 · b3',
+    shapes: adgThreePositionsSorted([0, 2, 3], ['1', '2', 'b3']),
+  },
+  {
+    name: 'Phrygian cluster',
+    formula: '1 · b2 · 3',
+    shapes: adgThreePositionsSorted([0, 1, 4], ['1', 'b2', '3']),
   },
 ];
+
+/** UI grouping for modification toggles (every `QUALITIES[].name` appears once). */
+const CHORD_MODIFICATION_GROUPS = [
+  { label: 'Triads', names: ['Major', 'Minor', 'Diminished', 'Augmented'] },
+  { label: 'Sus', names: ['Sus2', 'Sus4'] },
+  { label: '7th shells', names: ['Dominant 7', 'Major 7', 'Minor 7', 'Minor-major 7'] },
+  { label: 'Power + add', names: ['Power add2', 'Power add4', 'Power add6', 'Power add♭7', 'Power add7'] },
+  { label: 'Clusters', names: ['Major cluster', 'Minor cluster', 'Phrygian cluster'] },
+];
+
+const BASIC_TRIAD_NAMES = new Set(['Major', 'Minor', 'Diminished', 'Augmented']);
+
+function defaultModificationsOn() {
+  return Object.fromEntries(
+    QUALITIES.map((q) => [q.name, BASIC_TRIAD_NAMES.has(q.name)]),
+  );
+}
+
+function allModificationsOn() {
+  return Object.fromEntries(QUALITIES.map((q) => [q.name, true]));
+}
+
+/**
+ * How many diagrams this quality contributes under current filters (same rules as the main grid;
+ * ignores which modifications are toggled on).
+ */
+function countModificationCards(
+  { name: qualityName, shapes },
+  { modeData, filterDeg, maxSpread, groupByDegree },
+) {
+  let n = 0;
+  for (const shape of shapes) {
+    if (fretSpread(shape) > maxSpread) continue;
+
+    if (!groupByDegree) {
+      if (!modeData) {
+        n += 1;
+        continue;
+      }
+      const matches = getDiatonicMatches(shape, qualityName, modeData.intervals);
+      if (filterDeg !== null) {
+        if (matches.some((m) => m.degreeIdx === filterDeg)) n += 1;
+      } else {
+        n += 1;
+      }
+      continue;
+    }
+
+    const matches = getDiatonicMatches(shape, qualityName, modeData.intervals);
+    for (const m of matches) {
+      if (filterDeg !== null && m.degreeIdx !== filterDeg) continue;
+      n += 1;
+    }
+  }
+  return n;
+}
+
+/** For each built-in mode: distinct scale degrees on A (low note) where this voicing is diatonic. */
+function diatonicContextsForShape(shape, qualityName) {
+  const rows = [];
+  for (const modeName of Object.keys(MODES)) {
+    const md = MODES[modeName];
+    const matches = getDiatonicMatches(shape, qualityName, md.intervals);
+    if (matches.length === 0) continue;
+    const lowIx = [...new Set(matches.map((m) => m.degreeIdx))].sort((a, b) => a - b);
+    const lowLabels = lowIx.map((i) => md.degrees[i]);
+    rows.push({ modeName, lowLabels });
+  }
+  return rows;
+}
+
+/** Hover word at end of summary line: modes + low-A scale degrees in a tooltip. */
+function NoScaleScalesHover({ shape, qualityName }) {
+  const rows = diatonicContextsForShape(shape, qualityName);
+  return (
+    <span className="group/scales relative inline-block align-baseline">
+      <span className="text-gray-400"> · </span>
+      <span
+        tabIndex={0}
+        className="cursor-help border-b border-dotted border-indigo-600/90 font-sans text-[11px] font-medium text-indigo-700 outline-none hover:border-indigo-800 hover:text-indigo-900 focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-indigo-400"
+      >
+        scales
+      </span>
+      <div
+        role="tooltip"
+        className="invisible absolute bottom-[calc(100%+2px)] left-0 z-50 w-max max-w-[min(20rem,calc(100vw-2rem))] rounded-md border border-gray-600 bg-gray-950 px-2.5 py-2 font-sans text-[10px] leading-relaxed text-gray-100 shadow-xl opacity-0 transition-[opacity,visibility] duration-150 group-hover/scales:visible group-hover/scales:opacity-100 group-focus-within/scales:visible group-focus-within/scales:opacity-100"
+      >
+        <div className="mb-1 border-b border-gray-700 pb-1 text-[9px] font-semibold uppercase tracking-wide text-gray-400">
+          Low A scale degrees by mode
+        </div>
+        {rows.length === 0 ? (
+          <p className="text-gray-400">None in built-in modes.</p>
+        ) : (
+          <ul className="space-y-1">
+            {rows.map(({ modeName, lowLabels }) => (
+              <li key={modeName}>
+                <span className="font-semibold text-white">{modeName}</span>
+                <span className="text-gray-500"> — </span>
+                <span className="font-mono text-amber-100/95">{lowLabels.join(', ')}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </span>
+  );
+}
 
 // ── Component ──────────────────────────────────────────────────────────────────
 
 export default function Triads() {
   const [modeName, setModeName]   = useState('Natural Minor');
   const [filterDeg, setFilterDeg] = useState(null); // 0-6 index into mode degrees
+  const [maxSpread, setMaxSpread] = useState(6);
+  /** 'quality' = sections by chord type; 'degree' = by scale degree on A (only when a mode is selected) */
+  const [groupBy, setGroupBy]     = useState('quality');
+  const [modificationsOn, setModificationsOn] = useState(defaultModificationsOn);
+  const [modsSectionOpen, setModsSectionOpen] = useState(true);
 
-  const modeData = modeName ? MODES[modeName] : null;
+  const modeData = modeName && MODES[modeName] ? MODES[modeName] : null;
+
+  const modsEnabledCount = useMemo(
+    () => QUALITIES.reduce((n, q) => n + (modificationsOn[q.name] ? 1 : 0), 0),
+    [modificationsOn],
+  );
+
+  const modificationCounts = useMemo(() => {
+    const groupByDegree = Boolean(modeData && groupBy === 'degree');
+    const ctx = { modeData, filterDeg, maxSpread, groupByDegree };
+    return Object.fromEntries(QUALITIES.map((q) => [q.name, countModificationCards(q, ctx)]));
+  }, [modeData, filterDeg, maxSpread, groupBy]);
 
   return (
-    <div>
+    <div className="w-full min-w-0 max-w-full">
       <h2 className="text-lg font-semibold text-gray-700 mb-1 uppercase tracking-wide">
         Triads — A · D · G strings
       </h2>
@@ -169,24 +445,63 @@ export default function Triads() {
       </p>
 
       {/* ── Filter bar ── */}
-      <div className="mb-8 p-4 bg-gray-50 rounded-lg border border-gray-200 flex flex-wrap gap-6 items-start">
-
+      <div className="mb-8 p-4 bg-gray-50 rounded-lg border border-gray-200 flex flex-col gap-4">
+        <div className="flex flex-wrap gap-6 items-start">
         {/* Mode selector */}
         <div>
           <div className="text-xs font-medium text-gray-500 mb-1 uppercase tracking-wide">Mode</div>
           <select
             value={modeName}
-            onChange={e => { setModeName(e.target.value); setFilterDeg(null); }}
+            onChange={(e) => {
+              const v = e.target.value;
+              setModeName(v);
+              setFilterDeg(null);
+              if (!v) setGroupBy('quality');
+            }}
             className="text-sm border border-gray-300 rounded px-2 py-1 bg-white text-gray-700"
           >
+            <option value="">(no scale)</option>
             {Object.keys(MODES).map(m => <option key={m} value={m}>{m}</option>)}
           </select>
         </div>
 
+        {/* Group chords by type vs scale degree — only when a mode is selected */}
+        {modeData && (
+          <div>
+            <div className="text-xs font-medium text-gray-500 mb-1 uppercase tracking-wide">Organize</div>
+            <div className="flex gap-1 flex-wrap">
+              <button
+                type="button"
+                onClick={() => setGroupBy('quality')}
+                className={`text-xs px-2 py-1 rounded border transition-colors ${
+                  groupBy === 'quality'
+                    ? 'bg-gray-800 text-white border-gray-800'
+                    : 'border-gray-300 text-gray-600 hover:border-gray-500'
+                }`}
+              >
+                Chord type
+              </button>
+              <button
+                type="button"
+                onClick={() => setGroupBy('degree')}
+                className={`text-xs px-2 py-1 rounded border transition-colors ${
+                  groupBy === 'degree'
+                    ? 'bg-gray-800 text-white border-gray-800'
+                    : 'border-gray-300 text-gray-600 hover:border-gray-500'
+                }`}
+              >
+                Chord in key
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Low note filter — only shown when a mode is selected */}
         {modeData && (
           <div>
-            <div className="text-xs font-medium text-gray-500 mb-1 uppercase tracking-wide">Low note (A string)</div>
+            <div className="text-xs font-medium text-gray-500 mb-1 uppercase tracking-wide">
+              Low note (A string)
+            </div>
             <div className="flex gap-1 flex-wrap">
               <button
                 onClick={() => setFilterDeg(null)}
@@ -214,57 +529,274 @@ export default function Triads() {
             </div>
           </div>
         )}
+
+        <div>
+          <div className="text-xs font-medium text-gray-500 mb-1 uppercase tracking-wide">Max fret spread</div>
+          <div className="flex items-center gap-2">
+            <input
+              type="number"
+              min={0}
+              max={18}
+              value={maxSpread}
+              onChange={(e) => {
+                const v = parseInt(e.target.value, 10);
+                if (!Number.isFinite(v)) return;
+                setMaxSpread(Math.min(18, Math.max(0, v)));
+              }}
+              className="w-16 text-sm border border-gray-300 rounded px-2 py-1 bg-white text-gray-700 font-mono"
+            />
+            <span className="text-xs text-gray-500">frets (max − min)</span>
+          </div>
+        </div>
+        </div>
+
+        <div className="w-full min-w-0 border-t border-gray-200 pt-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 gap-y-2">
+            <button
+              type="button"
+              onClick={() => setModsSectionOpen((o) => !o)}
+              className="flex min-w-0 items-center gap-2 rounded-md py-0.5 pl-0.5 pr-2 text-left hover:bg-gray-200/60 -ml-0.5 transition-colors"
+              aria-expanded={modsSectionOpen}
+              aria-controls="triads-chord-modifications-panel"
+              id="triads-chord-modifications-heading"
+            >
+              <span className="text-[10px] font-mono text-gray-400 w-3 shrink-0" aria-hidden>
+                {modsSectionOpen ? '▼' : '▶'}
+              </span>
+              <span className="text-xs font-medium text-gray-500 uppercase tracking-wide">
+                Chord modifications
+              </span>
+              <span className="text-[11px] tabular-nums text-gray-400">
+                ({modsEnabledCount}/{QUALITIES.length} on)
+              </span>
+            </button>
+            <div className="flex gap-2 text-[11px] shrink-0">
+              <button
+                type="button"
+                onClick={() => setModificationsOn(allModificationsOn())}
+                className="text-indigo-600 hover:text-indigo-800 font-medium"
+              >
+                All on
+              </button>
+              <span className="text-gray-300">|</span>
+              <button
+                type="button"
+                onClick={() =>
+                  setModificationsOn(Object.fromEntries(QUALITIES.map((q) => [q.name, false])))
+                }
+                className="text-gray-500 hover:text-gray-700 font-medium"
+              >
+                All off
+              </button>
+            </div>
+          </div>
+          {modsSectionOpen && (
+            <div
+              id="triads-chord-modifications-panel"
+              className="space-y-2.5 mt-3"
+              role="region"
+              aria-labelledby="triads-chord-modifications-heading"
+            >
+              {CHORD_MODIFICATION_GROUPS.map(({ label, names }) => (
+                <div key={label} className="flex flex-wrap items-start gap-x-3 gap-y-1">
+                  <span className="text-[10px] font-semibold text-gray-400 uppercase tracking-wide w-[5.5rem] shrink-0 pt-0.5">
+                    {label}
+                  </span>
+                  <div className="flex flex-wrap gap-1 min-w-0">
+                    {names.map((name) => {
+                      const on = modificationsOn[name];
+                      const count = modificationCounts[name] ?? 0;
+                      return (
+                        <button
+                          key={name}
+                          type="button"
+                          title={`${count} voicing${count === 1 ? '' : 's'} with current filters`}
+                          onClick={() =>
+                            setModificationsOn((prev) => ({ ...prev, [name]: !prev[name] }))
+                          }
+                          className={`text-xs px-2 py-1 rounded border transition-colors inline-flex items-center gap-1.5 ${
+                            on
+                              ? 'bg-gray-800 text-white border-gray-800'
+                              : 'border-gray-300 bg-white text-gray-500 hover:border-gray-500 hover:text-gray-800'
+                          }`}
+                        >
+                          <span>{name}</span>
+                          <span
+                            className={`tabular-nums min-w-[1.1rem] text-center rounded px-1 text-[10px] font-bold leading-none ${
+                              on ? 'bg-white/25 text-white' : 'bg-gray-100 text-gray-700 ring-1 ring-inset ring-gray-200'
+                            }`}
+                          >
+                            {count}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
 
       {/* ── Chord groups ── */}
       <div className="space-y-10">
-        {QUALITIES.map(({ name: qualityName, formula, shapes }) => {
-
-          // Compute diatonic matches for each shape
-          const processed = shapes.map(shape => {
-            if (!modeData) return { shape, label: null, show: true };
-
-            const matches = getDiatonicMatches(shape, qualityName, modeData.intervals);
-
-            if (filterDeg !== null) {
-              // Degree selected: filter to matching shapes; dots keep chord labels,
-              // right column gets scale-degree labels
-              const hit = matches.find(m => m.degreeIdx === filterDeg);
-              const scaledShape = hit
-                ? { ...shape, scaleLabels: toScaleLabels(shape, modeData, filterDeg) }
-                : shape;
-              return { shape: scaledShape, label: hit?.roman ?? null, show: !!hit };
-            }
-            // No degree selected: show all shapes, no labels
-            return { shape, label: null, show: true };
-          });
-
-          const visible = (modeData && filterDeg !== null) ? processed.filter(p => p.show) : processed;
-          if (modeData && filterDeg !== null && visible.length === 0) return null;
-
-          return (
-            <div key={qualityName}>
-              <div className="mb-4">
-                <h3 className="text-sm font-semibold text-gray-700 uppercase tracking-wide flex items-baseline gap-2">
-                  <span className="text-base font-bold text-gray-900">{qualityName}</span>
-                  <span className="text-gray-400 font-normal normal-case tracking-normal">{formula}</span>
-                </h3>
-              </div>
-              <div className="grid grid-cols-3 gap-6">
-                {visible.map(({ shape, label }) => (
-                  <div key={shape.name} className="flex flex-col items-start">
-                    <ChordDiagram chord={shape} hoverMode={modeData} />
-                    {label && (
-                      <div className="mt-1 text-xs font-mono font-bold text-indigo-600 pl-1">
-                        {label}
-                      </div>
-                    )}
+        {modeData && groupBy === 'degree'
+          ? (() => {
+              /** @type {{ shape: object, qualityName: string, formula: string, roman: string, degreeIdx: number, rootIdx: number }[][]} */
+              const buckets = Array.from({ length: 7 }, () => []);
+              for (const { name: qualityName, formula, shapes } of QUALITIES) {
+                if (!modificationsOn[qualityName]) continue;
+                for (const shape of shapes) {
+                  if (fretSpread(shape) > maxSpread) continue;
+                  const matches = getDiatonicMatches(shape, qualityName, modeData.intervals);
+                  for (const m of matches) {
+                    if (filterDeg !== null && m.degreeIdx !== filterDeg) continue;
+                    buckets[m.rootIdx].push({
+                      shape,
+                      qualityName,
+                      formula,
+                      roman: m.roman,
+                      degreeIdx: m.degreeIdx,
+                      rootIdx: m.rootIdx,
+                    });
+                  }
+                }
+              }
+              return buckets.map((items, rootIdx) => {
+                if (items.length === 0) return null;
+                const rootDegSym = modeData.degrees[rootIdx];
+                const sectionRoman = diatonicTriadRoman(modeData.intervals, rootIdx);
+                return (
+                  <div key={`root-${rootIdx}`}>
+                    <div className="mb-4">
+                      <h3 className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                        <span className="text-2xl font-bold text-gray-900 font-mono tracking-tight">
+                          {sectionRoman}
+                        </span>
+                        <span className="text-sm font-medium text-gray-500">
+                          rooted on <span className="font-mono text-gray-700">{rootDegSym}</span>
+                        </span>
+                      </h3>
+                    </div>
+                    <div className="flex flex-wrap gap-6 sm:gap-x-8 gap-y-8 items-start justify-start">
+                      {items.map(({ shape, qualityName: qn, formula: fq, roman, degreeIdx: dIdx, rootIdx: rIdx }) => {
+                        const scaled = toScaleLabels(shape, modeData, dIdx);
+                        const chordForDiagram = scaled
+                          ? { ...shape, scaleDotLabels: scaled.scaleDotLabels, scaleDotInScale: scaled.scaleDotInScale }
+                          : { ...shape, scaleDotLabels: null, scaleDotInScale: null };
+                        const bassDeg = modeData.degrees[dIdx];
+                        return (
+                          <div
+                            key={`${qn}-${shape.name}-r${rIdx}-a${dIdx}`}
+                            className="flex min-w-0 w-full max-w-full flex-col items-stretch sm:w-fit sm:min-w-[17rem]"
+                          >
+                            <ChordDiagram chord={chordForDiagram} hoverMode={modeData} />
+                            <div
+                              className="mt-1 pl-1 text-[11px] leading-snug text-gray-600 font-mono"
+                              title={`${qn} · ${fq} · ${roman} · ${shape.name} · A string ${bassDeg}`}
+                            >
+                              <span className="font-sans font-semibold text-gray-800">{qn}</span>
+                              <span className="text-gray-400"> · </span>
+                              <span>{compactFormula(fq)}</span>
+                              <span className="text-gray-400"> · </span>
+                              <span className="text-indigo-600 font-bold">{roman}</span>
+                              <span className="text-gray-400"> · </span>
+                              <span>{shortVoicing(shape.name)}</span>
+                              <span className="text-gray-400"> · </span>
+                              <span>A={bassDeg}</span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
-                ))}
-              </div>
-            </div>
-          );
-        })}
+                );
+              });
+            })()
+          : QUALITIES.map(({ name: qualityName, formula, shapes }) => {
+              if (!modificationsOn[qualityName]) return null;
+              const processed = shapes.map((shape) => {
+                const spreadOk = fretSpread(shape) <= maxSpread;
+
+                if (!modeData) return { shape, label: null, show: spreadOk };
+
+                const matches = getDiatonicMatches(shape, qualityName, modeData.intervals);
+
+                if (filterDeg !== null) {
+                  const hit = matches.find((m) => m.degreeIdx === filterDeg);
+                  return { shape, label: hit?.roman ?? null, show: !!hit && spreadOk };
+                }
+                return { shape, label: null, show: spreadOk };
+              });
+
+              const visible = processed.filter((p) => p.show);
+              if (visible.length === 0) return null;
+
+              return (
+                <div key={qualityName}>
+                  <div className="mb-4">
+                    <h3 className="text-sm font-semibold text-gray-700 uppercase tracking-wide flex items-baseline gap-2">
+                      <span className="text-base font-bold text-gray-900">{qualityName}</span>
+                      <span className="text-gray-400 font-normal normal-case tracking-normal">{formula}</span>
+                    </h3>
+                  </div>
+                  <div className="flex flex-wrap gap-6 sm:gap-x-8 gap-y-8 items-start justify-start">
+                    {visible.map(({ shape, label }) => {
+                      const scaled =
+                        modeData && filterDeg !== null
+                          ? toScaleLabels(shape, modeData, filterDeg)
+                          : null;
+                      const chordForDiagram = scaled
+                        ? { ...shape, scaleDotLabels: scaled.scaleDotLabels, scaleDotInScale: scaled.scaleDotInScale }
+                        : { ...shape, scaleDotLabels: null, scaleDotInScale: null };
+                      return (
+                        <div
+                          key={shape.name}
+                          className="flex min-w-0 w-full max-w-full flex-col items-stretch sm:w-fit sm:min-w-[17rem]"
+                        >
+                          <div className="inline-block max-w-full min-w-0 self-start">
+                            <ChordDiagram
+                              chord={chordForDiagram}
+                              hoverMode={modeData && filterDeg !== null ? modeData : null}
+                            />
+                          </div>
+                          {label && modeData && filterDeg !== null && (
+                            <div
+                              className="mt-1 pl-1 text-[11px] leading-snug text-gray-600 font-mono"
+                              title={`${qualityName} · ${formula} · ${label} · ${shape.name} · A string ${modeData.degrees[filterDeg]}`}
+                            >
+                              <span className="font-sans font-semibold text-gray-800">{qualityName}</span>
+                              <span className="text-gray-400"> · </span>
+                              <span>{compactFormula(formula)}</span>
+                              <span className="text-gray-400"> · </span>
+                              <span className="text-indigo-600 font-bold">{label}</span>
+                              <span className="text-gray-400"> · </span>
+                              <span>{shortVoicing(shape.name)}</span>
+                              <span className="text-gray-400"> · </span>
+                              <span>A={modeData.degrees[filterDeg]}</span>
+                            </div>
+                          )}
+                          {!modeData && (
+                            <div
+                              className="mt-1 pl-1 text-[11px] leading-snug text-gray-600 font-mono"
+                              title={`${qualityName} · ${formula} · ${shape.name}`}
+                            >
+                              <span className="font-sans font-semibold text-gray-800">{qualityName}</span>
+                              <span className="text-gray-400"> · </span>
+                              <span>{compactFormula(formula)}</span>
+                              <span className="text-gray-400"> · </span>
+                              <span>{shortVoicing(shape.name)}</span>
+                              <NoScaleScalesHover shape={shape} qualityName={qualityName} />
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
       </div>
     </div>
   );

@@ -7,7 +7,9 @@ import { useState } from 'react';
 //   frets         : array of 6, low E → high e; 'x'=muted, 0=open, N=fret number
 //   baseFret      : number (default 1 — shows nut on left)
 //   numFrets      : fret columns to show (auto-computed from frets if omitted)
-//   labels        : degree string per string, e.g. ['1','5',…]
+//   labels           : chord-relative degree per string (RHS + hover geometry)
+//   scaleDotLabels   : optional — scale degree text on each string for dots
+//   scaleDotInScale  : optional parallel flags — false = chromatic (non-diatonic), gray dot
 //   displayStrings: which string indices to show, e.g. [1,2,3] for A·D·G
 //   relativeFrets : if true, show fret labels as 0,1,2,3… instead of absolute
 //   centered      : if true, anchor on A string (idx 1) at col 0; left = negative, right = positive
@@ -21,6 +23,7 @@ const DEGREE_COLORS = {
   '3':  'bg-emerald-400 text-white',
   '4':  'bg-orange-500  text-white',
   'b5': 'bg-red-500     text-white',
+  '#4': 'bg-violet-500  text-white',
   '#5': 'bg-indigo-400  text-white',
   '5':  'bg-blue-500    text-white',
   'b6': 'bg-indigo-400  text-white',
@@ -48,6 +51,11 @@ const LABEL_ST = {
   'b5':6, '5':7, '#5':8, 'b6':8, '6':9, 'b7':10, '7':11,
 };
 
+const CHROMATIC_DEGREE_FROM_TONIC = ['1', 'b2', '2', 'b3', '3', '4', 'b5', '5', 'b6', '6', 'b7', '7'];
+
+/**
+ * @param {object|null} hoverMode — when set, empty frets show scale-degree hover hints (key context).
+ */
 export default function ChordDiagram({ chord, hoverMode }) {
   const {
     name,
@@ -55,15 +63,14 @@ export default function ChordDiagram({ chord, hoverMode }) {
     baseFret = 1,
     numFrets: numFretsProp,
     labels = [],
-    scaleLabels,        // optional: scale-degree labels for the right column
+    scaleDotLabels = null,
+    scaleDotInScale = null,
     displayStrings,
     relativeFrets = false,
     centered = false,
   } = chord;
 
-  // dots show scale degrees (when available), right column always shows chord-relative degrees
-  const dotLabels   = scaleLabels ?? labels;
-  const rightLabels = labels;
+  const chordLabels = labels;
 
   const frettedPositions = frets.filter(f => typeof f === 'number' && f > 0);
   const maxFret = frettedPositions.length > 0 ? Math.max(...frettedPositions) : baseFret + 3;
@@ -108,7 +115,8 @@ export default function ChordDiagram({ chord, hoverMode }) {
 
   const [hoverCell, setHoverCell] = useState(null);
 
-  function getHoverDegree(strIdx, fretNum) {
+  /** @returns {{ label: string, inScale: boolean } | null} */
+  function getHoverPreview(strIdx, fretNum) {
     if (!hoverMode) return null;
     const aLabel = labels[1];
     const aFret  = frets[1];
@@ -116,17 +124,21 @@ export default function ChordDiagram({ chord, hoverMode }) {
     const interval   = (fretNum - aFret) + LABEL_ST[aLabel] + STR_OFFSET_FROM_A[strIdx];
     const normalized = ((interval % 12) + 12) % 12;
     const degIdx     = hoverMode.intervals.indexOf(normalized);
-    return degIdx !== -1 ? hoverMode.degrees[degIdx] : null;
+    if (degIdx !== -1) return { label: hoverMode.degrees[degIdx], inScale: true };
+    return {
+      label: CHROMATIC_DEGREE_FROM_TONIC[normalized],
+      inScale: false,
+    };
   }
 
   return (
-    <div className="inline-flex flex-col select-none">
+    <div className="flex w-max max-w-full min-w-0 flex-col select-none">
       {/* Chord name */}
-      <div className="text-sm font-semibold text-gray-700 mb-2">{name}</div>
+      <div className="text-sm font-semibold text-gray-700 mb-2 truncate" title={name}>
+        {name}
+      </div>
 
-      {/* Main grid: amber background, bordered like fretboard */}
-      <div className="inline-flex flex-col border border-gray-400 rounded">
-        {/* String rows */}
+      <div className="inline-flex w-max max-w-full min-w-0 flex-col border border-gray-400 rounded">
         <div className="flex bg-amber-50">
           {/* String label column */}
           <div className="flex flex-col border-r border-gray-500 shrink-0">
@@ -158,14 +170,23 @@ export default function ChordDiagram({ chord, hoverMode }) {
                 <div className="flex flex-col">
                   {displayOrder.map((strIdx) => {
                     const f = frets[strIdx];
-                    const label = dotLabels[strIdx] ?? null;
+                    const scaleOnDot = scaleDotLabels?.[strIdx] ?? null;
+                    const dotInScaleFlag = scaleDotInScale?.[strIdx];
                     const hasDot = typeof f === 'number' && f > 0 && f === fretNum;
-                    const colorClass = label
-                      ? (DEGREE_COLORS[label] ?? 'bg-gray-500 text-white')
-                      : 'bg-gray-700 text-white';
+                    const dotHasScaleText =
+                      hasDot && scaleOnDot != null && String(scaleOnDot).length > 0;
+                    const isDiatonicForDot =
+                      dotHasScaleText &&
+                      (scaleDotInScale == null || dotInScaleFlag === true);
+                    const dotFillClass = hasDot
+                      ? dotHasScaleText && isDiatonicForDot
+                        ? (DEGREE_COLORS[scaleOnDot] ?? 'bg-gray-500 text-white')
+                        : 'bg-gray-500 text-white'
+                      : '';
+                    const dotText = dotHasScaleText ? String(scaleOnDot) : '';
 
                     const isHovered = hoverCell?.strIdx === strIdx && hoverCell?.fretNum === fretNum;
-                    const hoverDeg  = (!hasDot && isHovered) ? getHoverDegree(strIdx, fretNum) : null;
+                    const hoverPreview = (!hasDot && isHovered) ? getHoverPreview(strIdx, fretNum) : null;
 
                     return (
                       <div
@@ -178,14 +199,20 @@ export default function ChordDiagram({ chord, hoverMode }) {
                         <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-[2px] bg-gray-400" />
                         {/* Finger dot */}
                         {hasDot && (
-                          <span className={`relative z-10 flex items-center justify-center w-6 h-6 rounded-full text-[10px] font-bold ${colorClass}`}>
-                            {label ?? ''}
+                          <span className={`relative z-10 flex items-center justify-center w-6 h-6 rounded-full text-[10px] font-bold ${dotFillClass}`}>
+                            {dotText}
                           </span>
                         )}
-                        {/* Hover hint — ghost dot showing scale degree */}
-                        {hoverDeg && (
-                          <span className={`relative z-10 flex items-center justify-center w-6 h-6 rounded-full text-[10px] font-bold opacity-40 ring-1 ring-inset ring-white/60 ${DEGREE_COLORS[hoverDeg] ?? 'bg-gray-400 text-white'}`}>
-                            {hoverDeg}
+                        {/* Hover hint — scale degree; gray if not in mode */}
+                        {hoverPreview && (
+                          <span
+                            className={`relative z-10 flex items-center justify-center w-6 h-6 rounded-full text-[10px] font-bold ring-1 ring-inset ring-white/50 ${
+                              hoverPreview.inScale
+                                ? `opacity-45 ${DEGREE_COLORS[hoverPreview.label] ?? 'bg-gray-400 text-white'}`
+                                : 'opacity-50 bg-gray-500 text-gray-100'
+                            }`}
+                          >
+                            {hoverPreview.label}
                           </span>
                         )}
                       </div>
@@ -198,16 +225,18 @@ export default function ChordDiagram({ chord, hoverMode }) {
             );
           })}
 
-          {/* Right label column */}
-          <div className="flex flex-col border-l border-gray-300 shrink-0">
+          {/* Chord-relative degrees (1, b3, 5, …) */}
+          <div className="flex flex-col border-l border-gray-300 shrink-0 bg-amber-50">
             {displayOrder.map((strIdx) => {
-              const label = rightLabels[strIdx] ?? null;
-              const colorClass = label ? (DEGREE_COLORS[label] ?? 'bg-gray-200 text-gray-600') : '';
+              const chLabel = chordLabels[strIdx] ?? null;
+              const colorClass = chLabel
+                ? (DEGREE_COLORS[chLabel] ?? 'bg-gray-200 text-gray-600')
+                : '';
               return (
                 <div key={strIdx} className="w-8 h-10 flex items-center justify-center">
-                  {label && (
+                  {chLabel && (
                     <span className={`text-[10px] font-bold font-mono px-1 rounded ${colorClass}`}>
-                      {label}
+                      {chLabel}
                     </span>
                   )}
                 </div>
