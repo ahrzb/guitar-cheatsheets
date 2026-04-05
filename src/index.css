@@ -1,0 +1,9 @@
+@import "tailwindcss";
+
+:root { color-scheme: light; }
+body { background: white; color: #111; }
+
+@media print {
+  body { background: white; }
+  .no-print { display: none; }
+}
