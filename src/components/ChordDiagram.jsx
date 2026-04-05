@@ -19,6 +19,7 @@ const DEGREE_COLORS = {
   '1':  'bg-amber-500   text-white',
   'b2': 'bg-pink-500    text-white',
   '2':  'bg-teal-500    text-white',
+  '#2': 'bg-green-600   text-white',
   'b3': 'bg-green-600   text-white',
   '3':  'bg-emerald-400 text-white',
   '4':  'bg-orange-500  text-white',
@@ -47,7 +48,7 @@ const ALL_STRINGS_TOP_DOWN = [5, 4, 3, 2, 1, 0]; // high e → low E
 const STR_OFFSET_FROM_A = [-5, 0, 5, 10, 14, 19];
 
 const LABEL_ST = {
-  '1':0, 'b2':1, '2':2, 'b3':3, '3':4, '4':5,
+  '1':0, 'b2':1, '2':2, '#2':3, 'b3':3, '3':4, '4':5,
   'b5':6, '5':7, '#5':8, 'b6':8, '6':9, 'b7':10, '7':11,
 };
 

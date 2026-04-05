@@ -1,5 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import ChordDiagram from '../components/ChordDiagram';
+import ShapeFilterFretboard from '../components/ShapeFilterFretboard';
+import {
+  shapeGridAnchorCol,
+  shapeGridWidth,
+  shapeMatchesShapeGrid,
+} from '../utils/shapeFilterADG';
 import {
   layoutRootPositionADG,
   layoutVoicingADG,
@@ -22,17 +28,53 @@ const S = [1, 2, 3]; // A · D · G
 
 const MODES = {
   'Natural Minor': { intervals: [0,2,3,5,7,8,10],  degrees: ['1','2','b3','4','5','b6','b7'] },
+  'Harmonic Minor': { intervals: [0,2,3,5,7,8,11], degrees: ['1','2','b3','4','5','b6','7'] },
+  /** Modes 2–7 of harmonic minor (rotations). */
+  'Hm · Locrian nat.6': { intervals: [0,1,3,5,6,9,10], degrees: ['1','b2','b3','4','b5','6','b7'] },
+  'Hm · Ionian #5': { intervals: [0,2,4,5,8,9,11], degrees: ['1','2','3','4','#5','6','7'] },
+  'Hm · Dorian #4': { intervals: [0,2,3,6,7,9,10], degrees: ['1','2','b3','#4','5','6','b7'] },
+  'Hm · Phrygian dominant': { intervals: [0,1,4,5,7,8,10], degrees: ['1','b2','3','4','5','b6','b7'] },
+  'Hm · Lydian #2': { intervals: [0,3,4,6,7,9,11], degrees: ['1','#2','3','#4','5','6','7'] },
+  'Hm · Ultra Locrian': { intervals: [0,1,3,4,6,8,9], degrees: ['1','b2','b3','3','b5','b6','6'] },
   'Major':         { intervals: [0,2,4,5,7,9,11],  degrees: ['1','2','3','4','5','6','7']   },
   'Dorian':        { intervals: [0,2,3,5,7,9,10],  degrees: ['1','2','b3','4','5','6','b7'] },
   'Phrygian':      { intervals: [0,1,3,5,7,8,10],  degrees: ['1','b2','b3','4','5','b6','b7'] },
   'Lydian':        { intervals: [0,2,4,6,7,9,11],  degrees: ['1','2','3','#4','5','6','7']  },
   'Mixolydian':    { intervals: [0,2,4,5,7,9,10],  degrees: ['1','2','3','4','5','6','b7']  },
-  'Locrian':       { intervals: [0,1,3,5,6,8,10],  degrees: ['1','b2','b3','4','b5','b6','b7'] },
+  'Locrian':       { intervals: [0,1,3,5,6,8,10],      degrees: ['1','b2','b3','4','b5','b6','b7'] },
+};
+
+/** Scale family → which MODES keys belong to it (filter UI: scale type → mode). */
+const SCALE_TYPES = {
+  diatonic: {
+    label: 'Diatonic (major & modes)',
+    modeKeys: [
+      'Major',
+      'Dorian',
+      'Phrygian',
+      'Lydian',
+      'Mixolydian',
+      'Natural Minor',
+      'Locrian',
+    ],
+  },
+  harmonic_minor: {
+    label: 'Harmonic minor',
+    modeKeys: [
+      'Harmonic Minor',
+      'Hm · Locrian nat.6',
+      'Hm · Ionian #5',
+      'Hm · Dorian #4',
+      'Hm · Phrygian dominant',
+      'Hm · Lydian #2',
+      'Hm · Ultra Locrian',
+    ],
+  },
 };
 
 // Semitone intervals above chord root for each degree label
 const LABEL_ST = {
-  '1':0, 'b2':1, '2':2, 'b3':3, '3':4, '4':5,
+  '1':0, 'b2':1, '2':2, '#2':3, 'b3':3, '3':4, '4':5,
   'b5':6, '5':7, '#5':8, 'b6':8, '6':9, 'b7':10, '7':11,
 };
 
@@ -331,11 +373,12 @@ function allModificationsOn() {
  */
 function countModificationCards(
   { name: qualityName, shapes },
-  { modeData, filterDeg, maxSpread, groupByDegree },
+  { modeData, filterDeg, maxSpread, groupByDegree, shapeFilterCols, shapeAnchorCol, shapeGridW },
 ) {
   let n = 0;
   for (const shape of shapes) {
     if (fretSpread(shape) > maxSpread) continue;
+    if (!shapeMatchesShapeGrid(shape, shapeFilterCols, shapeAnchorCol, shapeGridW)) continue;
 
     if (!groupByDegree) {
       if (!modeData) {
@@ -414,15 +457,30 @@ function NoScaleScalesHover({ shape, qualityName }) {
 // ── Component ──────────────────────────────────────────────────────────────────
 
 export default function Triads() {
-  const [modeName, setModeName]   = useState('Natural Minor');
+  const [scaleTypeId, setScaleTypeId] = useState('diatonic');
+  const [modeName, setModeName] = useState('Natural Minor');
   const [filterDeg, setFilterDeg] = useState(null); // 0-6 index into mode degrees
   const [maxSpread, setMaxSpread] = useState(6);
+  /** [A col, D col | null, G col | null]; null state → derive from anchor */
+  const [shapeFilterCols, setShapeFilterCols] = useState(null);
   /** 'quality' = sections by chord type; 'degree' = by scale degree on A (only when a mode is selected) */
   const [groupBy, setGroupBy]     = useState('quality');
   const [modificationsOn, setModificationsOn] = useState(defaultModificationsOn);
   const [modsSectionOpen, setModsSectionOpen] = useState(true);
+  const [shapeFilterSectionOpen, setShapeFilterSectionOpen] = useState(false);
 
-  const modeData = modeName && MODES[modeName] ? MODES[modeName] : null;
+  const shapeAnchorCol = shapeGridAnchorCol(maxSpread);
+  const shapeGridW = shapeGridWidth(maxSpread);
+  const effectiveShapeCols = shapeFilterCols ?? [shapeAnchorCol, null, null];
+  const shapeFilterActive =
+    effectiveShapeCols[1] != null || effectiveShapeCols[2] != null;
+
+  useEffect(() => {
+    setShapeFilterCols(null);
+  }, [maxSpread]);
+
+  const modeData =
+    scaleTypeId && modeName && MODES[modeName] ? MODES[modeName] : null;
 
   const modsEnabledCount = useMemo(
     () => QUALITIES.reduce((n, q) => n + (modificationsOn[q.name] ? 1 : 0), 0),
@@ -431,9 +489,25 @@ export default function Triads() {
 
   const modificationCounts = useMemo(() => {
     const groupByDegree = Boolean(modeData && groupBy === 'degree');
-    const ctx = { modeData, filterDeg, maxSpread, groupByDegree };
+    const ctx = {
+      modeData,
+      filterDeg,
+      maxSpread,
+      groupByDegree,
+      shapeFilterCols: effectiveShapeCols,
+      shapeAnchorCol,
+      shapeGridW,
+    };
     return Object.fromEntries(QUALITIES.map((q) => [q.name, countModificationCards(q, ctx)]));
-  }, [modeData, filterDeg, maxSpread, groupBy]);
+  }, [
+    modeData,
+    filterDeg,
+    maxSpread,
+    groupBy,
+    shapeFilterCols,
+    shapeAnchorCol,
+    shapeGridW,
+  ]);
 
   return (
     <div className="w-full min-w-0 max-w-full">
@@ -447,25 +521,93 @@ export default function Triads() {
       {/* ── Filter bar ── */}
       <div className="mb-8 p-4 bg-gray-50 rounded-lg border border-gray-200 flex flex-col gap-4">
         <div className="flex flex-wrap gap-6 items-start">
-        {/* Mode selector */}
+        {/* Scale type → mode → low note (A) */}
         <div>
-          <div className="text-xs font-medium text-gray-500 mb-1 uppercase tracking-wide">Mode</div>
+          <div className="text-xs font-medium text-gray-500 mb-1 uppercase tracking-wide">
+            Scale type
+          </div>
           <select
-            value={modeName}
+            value={scaleTypeId ?? ''}
             onChange={(e) => {
               const v = e.target.value;
-              setModeName(v);
+              if (!v) {
+                setScaleTypeId(null);
+                setModeName('');
+                setFilterDeg(null);
+                setGroupBy('quality');
+                return;
+              }
+              setScaleTypeId(v);
+              const keys = SCALE_TYPES[v].modeKeys;
+              setModeName((prev) => (keys.includes(prev) ? prev : keys[0]));
               setFilterDeg(null);
-              if (!v) setGroupBy('quality');
             }}
-            className="text-sm border border-gray-300 rounded px-2 py-1 bg-white text-gray-700"
+            className="text-sm border border-gray-300 rounded px-2 py-1 bg-white text-gray-700 min-w-[12rem]"
           >
             <option value="">(no scale)</option>
-            {Object.keys(MODES).map(m => <option key={m} value={m}>{m}</option>)}
+            {Object.entries(SCALE_TYPES).map(([id, { label }]) => (
+              <option key={id} value={id}>
+                {label}
+              </option>
+            ))}
           </select>
         </div>
 
-        {/* Group chords by type vs scale degree — only when a mode is selected */}
+        {scaleTypeId && (
+          <div>
+            <div className="text-xs font-medium text-gray-500 mb-1 uppercase tracking-wide">Mode</div>
+            <select
+              value={modeName}
+              onChange={(e) => {
+                setModeName(e.target.value);
+                setFilterDeg(null);
+              }}
+              className="text-sm border border-gray-300 rounded px-2 py-1 bg-white text-gray-700 min-w-[11rem]"
+            >
+              {SCALE_TYPES[scaleTypeId].modeKeys.map((key) => (
+                <option key={key} value={key}>
+                  {key}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
+        {modeData && (
+          <div>
+            <div className="text-xs font-medium text-gray-500 mb-1 uppercase tracking-wide">
+              Low note (A string)
+            </div>
+            <div className="flex gap-1 flex-wrap">
+              <button
+                type="button"
+                onClick={() => setFilterDeg(null)}
+                className={`text-xs px-2 py-1 rounded border transition-colors ${
+                  filterDeg === null
+                    ? 'bg-gray-800 text-white border-gray-800'
+                    : 'border-gray-300 text-gray-600 hover:border-gray-500'
+                }`}
+              >
+                all
+              </button>
+              {modeData.degrees.map((deg, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  onClick={() => setFilterDeg(filterDeg === i ? null : i)}
+                  className={`text-xs px-2 py-1 rounded border font-mono transition-colors ${
+                    filterDeg === i
+                      ? 'bg-gray-800 text-white border-gray-800'
+                      : 'border-gray-300 text-gray-600 hover:border-gray-500'
+                  }`}
+                >
+                  {deg}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         {modeData && (
           <div>
             <div className="text-xs font-medium text-gray-500 mb-1 uppercase tracking-wide">Organize</div>
@@ -496,40 +638,6 @@ export default function Triads() {
           </div>
         )}
 
-        {/* Low note filter — only shown when a mode is selected */}
-        {modeData && (
-          <div>
-            <div className="text-xs font-medium text-gray-500 mb-1 uppercase tracking-wide">
-              Low note (A string)
-            </div>
-            <div className="flex gap-1 flex-wrap">
-              <button
-                onClick={() => setFilterDeg(null)}
-                className={`text-xs px-2 py-1 rounded border transition-colors ${
-                  filterDeg === null
-                    ? 'bg-gray-800 text-white border-gray-800'
-                    : 'border-gray-300 text-gray-600 hover:border-gray-500'
-                }`}
-              >
-                all
-              </button>
-              {modeData.degrees.map((deg, i) => (
-                <button
-                  key={i}
-                  onClick={() => setFilterDeg(filterDeg === i ? null : i)}
-                  className={`text-xs px-2 py-1 rounded border font-mono transition-colors ${
-                    filterDeg === i
-                      ? 'bg-gray-800 text-white border-gray-800'
-                      : 'border-gray-300 text-gray-600 hover:border-gray-500'
-                  }`}
-                >
-                  {deg}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
         <div>
           <div className="text-xs font-medium text-gray-500 mb-1 uppercase tracking-wide">Max fret spread</div>
           <div className="flex items-center gap-2">
@@ -548,6 +656,43 @@ export default function Triads() {
             <span className="text-xs text-gray-500">frets (max − min)</span>
           </div>
         </div>
+        </div>
+
+        <div className="w-full min-w-0 border-t border-gray-200 pt-4">
+          <button
+            type="button"
+            onClick={() => setShapeFilterSectionOpen((o) => !o)}
+            className="flex min-w-0 items-center gap-2 rounded-md py-0.5 pl-0.5 pr-2 text-left hover:bg-gray-200/60 -ml-0.5 transition-colors"
+            aria-expanded={shapeFilterSectionOpen}
+            aria-controls="triads-shape-filter-panel"
+            id="triads-shape-filter-heading"
+          >
+            <span className="w-3 shrink-0 text-[10px] font-mono text-gray-400" aria-hidden>
+              {shapeFilterSectionOpen ? '▼' : '▶'}
+            </span>
+            <span className="text-xs font-medium text-gray-500 uppercase tracking-wide">
+              Shape filter
+            </span>
+            {shapeFilterActive && (
+              <span className="text-[11px] font-medium text-indigo-600">on</span>
+            )}
+          </button>
+          {shapeFilterSectionOpen && (
+            <div
+              id="triads-shape-filter-panel"
+              className="mt-3 min-w-0"
+              role="region"
+              aria-labelledby="triads-shape-filter-heading"
+            >
+              <ShapeFilterFretboard
+                maxSpread={maxSpread}
+                selectedCols={effectiveShapeCols}
+                onChange={setShapeFilterCols}
+                scaleMode={modeData}
+                scalePreviewDegreeOnA={filterDeg}
+              />
+            </div>
+          )}
         </div>
 
         <div className="w-full min-w-0 border-t border-gray-200 pt-4">
@@ -649,6 +794,11 @@ export default function Triads() {
                 if (!modificationsOn[qualityName]) continue;
                 for (const shape of shapes) {
                   if (fretSpread(shape) > maxSpread) continue;
+                  if (
+                    !shapeMatchesShapeGrid(shape, effectiveShapeCols, shapeAnchorCol, shapeGridW)
+                  ) {
+                    continue;
+                  }
                   const matches = getDiatonicMatches(shape, qualityName, modeData.intervals);
                   for (const m of matches) {
                     if (filterDeg !== null && m.degreeIdx !== filterDeg) continue;
@@ -718,16 +868,22 @@ export default function Triads() {
               if (!modificationsOn[qualityName]) return null;
               const processed = shapes.map((shape) => {
                 const spreadOk = fretSpread(shape) <= maxSpread;
+                const shapeOk = shapeMatchesShapeGrid(
+                  shape,
+                  effectiveShapeCols,
+                  shapeAnchorCol,
+                  shapeGridW,
+                );
 
-                if (!modeData) return { shape, label: null, show: spreadOk };
+                if (!modeData) return { shape, label: null, show: spreadOk && shapeOk };
 
                 const matches = getDiatonicMatches(shape, qualityName, modeData.intervals);
 
                 if (filterDeg !== null) {
                   const hit = matches.find((m) => m.degreeIdx === filterDeg);
-                  return { shape, label: hit?.roman ?? null, show: !!hit && spreadOk };
+                  return { shape, label: hit?.roman ?? null, show: !!hit && spreadOk && shapeOk };
                 }
-                return { shape, label: null, show: spreadOk };
+                return { shape, label: null, show: spreadOk && shapeOk };
               });
 
               const visible = processed.filter((p) => p.show);
