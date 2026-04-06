@@ -1,0 +1,8 @@
+[tools]
+node = "22"
+
+[tasks]
+build = "npm run build"
+# Cloudflare requires --production-branch when creating a project
+"pages:create" = "pnpx wrangler pages project create guitar-cheatsheet --production-branch master"
+"pages:deploy" = "npm run build && pnpx wrangler pages deploy dist --project-name=guitar-cheatsheet"

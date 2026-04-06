@@ -14,11 +14,12 @@ type TwoStringPatternGridProps = {
   displayRootPitchClass?: number | null | undefined;
   sectionHeading?: string | null;
   sectionHeadingId?: string;
+  /** When false, omit the section h3 and the Box 1… row labels (narrower grid). */
   showTitles?: boolean;
 };
 
 /**
- * Standard (5st) + G–B warped columns, matching the layout on the pentatonic / diatonic mode pages.
+ * Standard (5st) + G–B warped columns on md+; stacked Standard → Warp per pattern on small screens.
  */
 export default function TwoStringPatternGrid({
   patterns,
@@ -30,12 +31,19 @@ export default function TwoStringPatternGrid({
   displayRootPitchClass = null,
   sectionHeading = null,
   sectionHeadingId = 'two-string-patterns-heading',
-  /** When false, omit the section h3 and the Box 1… row labels (narrower grid). */
   showTitles = true,
 }: TwoStringPatternGridProps) {
   const gridCols = showTitles
     ? '[grid-template-columns:auto_minmax(0,1fr)_minmax(0,1fr)]'
     : '[grid-template-columns:minmax(0,1fr)_minmax(0,1fr)]';
+
+  const warpedPairs = patterns.map((pattern) => ({
+    pattern,
+    warpedPat: warpPattern({
+      ...pattern,
+      strings: pattern.strings as [string[], string[]],
+    }),
+  }));
 
   return (
     <div className="w-full min-w-0">
@@ -48,7 +56,46 @@ export default function TwoStringPatternGrid({
         </h3>
       )}
 
-      <div className="w-full min-w-0 overflow-x-auto pb-2 [-webkit-overflow-scrolling:touch]">
+      {/* Small screens: interleave standard then warp per pattern */}
+      <div className="flex flex-col gap-10 md:hidden">
+        {warpedPairs.map(({ pattern, warpedPat }, i) => (
+          <div key={showTitles ? (pattern.name ?? i) : i} className="flex min-w-0 flex-col gap-5">
+            {showTitles && (
+              <div className="text-sm font-semibold text-gray-600 dark:text-gray-300">{pattern.name}</div>
+            )}
+            <div className="min-w-0">
+              <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                Standard ({stringInterval}st)
+              </div>
+              <TwoStringFretboard
+                patterns={[{ ...pattern, name: '' }]}
+                stringInterval={stringInterval}
+                minFret={minFret}
+                maxFret={maxFret}
+                showLegend={false}
+                displayRootPitchClass={displayRootPitchClass ?? undefined}
+              />
+            </div>
+            <div className="min-w-0">
+              <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                G–B Warp (4st)
+              </div>
+              <TwoStringFretboard
+                patterns={[{ ...warpedPat, name: '' }]}
+                stringInterval={4}
+                minFret={warpMinFret}
+                maxFret={warpMaxFret}
+                showValidation={false}
+                showLegend={false}
+                displayRootPitchClass={displayRootPitchClass ?? undefined}
+              />
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* md+: side-by-side columns */}
+      <div className="hidden w-full min-w-0 overflow-x-auto pb-2 [-webkit-overflow-scrolling:touch] md:block">
         <div
           className={`grid w-full max-w-full gap-x-4 gap-y-6 items-start md:gap-x-8 ${gridCols}`}
         >
@@ -60,15 +107,10 @@ export default function TwoStringPatternGrid({
             G–B Warp (4st)
           </div>
 
-          {patterns.map((pattern, i) => {
-            const warpedPat = warpPattern({
-              ...pattern,
-              strings: pattern.strings as [string[], string[]],
-            });
-            return (
+          {warpedPairs.map(({ pattern, warpedPat }, i) => (
             <Fragment key={showTitles ? (pattern.name ?? i) : i}>
               {showTitles && (
-                <div className="text-sm font-semibold text-gray-500 self-start pt-3 min-w-0">
+                <div className="min-w-0 self-start pt-3 text-sm font-semibold text-gray-500">
                   {pattern.name}
                 </div>
               )}
@@ -94,8 +136,7 @@ export default function TwoStringPatternGrid({
                 />
               </div>
             </Fragment>
-            );
-          })}
+          ))}
         </div>
       </div>
 
@@ -107,25 +148,25 @@ export default function TwoStringPatternGrid({
           </span>
         )}
         <span className="flex items-center gap-1">
-          <span className="inline-block w-5 h-5 rounded-full bg-amber-500" /> root (1)
+          <span className="inline-block h-5 w-5 rounded-full bg-amber-500" /> root (1)
         </span>
         <span className="flex items-center gap-1">
-          <span className="inline-block w-5 h-5 rounded-full bg-blue-500" /> 5th
+          <span className="inline-block h-5 w-5 rounded-full bg-blue-500" /> 5th
         </span>
         <span className="flex items-center gap-1">
-          <span className="inline-block w-5 h-5 rounded-full bg-purple-500" /> b7
+          <span className="inline-block h-5 w-5 rounded-full bg-purple-500" /> b7
         </span>
         <span className="flex items-center gap-1">
-          <span className="inline-block w-5 h-5 rounded-full bg-green-600" /> b3
+          <span className="inline-block h-5 w-5 rounded-full bg-green-600" /> b3
         </span>
         <span className="flex items-center gap-1">
-          <span className="inline-block w-5 h-5 rounded-full bg-orange-500" /> 4th
+          <span className="inline-block h-5 w-5 rounded-full bg-orange-500" /> 4th
         </span>
         <span className="flex items-center gap-1">
-          <span className="inline-flex w-5 h-5 rounded-full border-2 border-dashed border-gray-400" /> context note
+          <span className="inline-flex h-5 w-5 rounded-full border-2 border-dashed border-gray-400" /> context note
         </span>
         <span className="flex items-center gap-1">
-          <span className="inline-block w-10 h-[2px] bg-red-500" /> G–B warp
+          <span className="inline-block h-[2px] w-10 bg-red-500" /> G–B warp
         </span>
       </div>
     </div>

@@ -43,7 +43,7 @@ type Props = {
 export default function TriadOrganizeCombobox({
   value,
   onPick,
-  containerClassName = 'relative h-full min-h-0 min-w-0 shrink-0 basis-[12rem] sm:basis-[13.5rem]',
+  containerClassName = 'relative h-full min-h-0 min-w-0 flex-1 basis-0 sm:max-w-[13.5rem] sm:flex-none sm:basis-[13.5rem]',
   inputAriaLabel = 'Organize grid — chord type or chord in key',
 }: Props) {
   const [open, setOpen] = useState(false);
@@ -124,7 +124,7 @@ export default function TriadOrganizeCombobox({
 
   return (
     <div ref={containerRef} className={containerClassName}>
-      <div className="relative h-full min-w-0 bg-white dark:bg-gray-900">
+      <div className="relative h-full min-w-0 overflow-hidden rounded-r-xl bg-white dark:bg-gray-900">
         <input
           ref={inputRef}
           id="triads-organize-input"
@@ -148,7 +148,7 @@ export default function TriadOrganizeCombobox({
           onKeyDown={onKeyDown}
           className={
             `w-full min-w-0 border-0 bg-transparent py-3 pl-3 pr-10 text-sm text-stone-900 placeholder:text-stone-500 shadow-none ring-0
-            rounded-none rounded-r-xl
+            rounded-none
             focus:border-0 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-stone-900/12
             dark:text-stone-100 dark:placeholder:text-stone-500 dark:focus:ring-stone-100/18`
           }

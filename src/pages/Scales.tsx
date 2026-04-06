@@ -167,8 +167,8 @@ export default function Scales() {
   };
 
   return (
-    <div className="w-full min-w-0 max-w-full">
-      <div className="mb-6 mt-1 flex w-full min-w-0 flex-col gap-2 -mx-4 px-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
+    <div className="w-full min-w-0 max-w-full space-y-8">
+      <div className="flex w-full min-w-0 flex-col gap-2">
         <ScaleSearchCombobox
           flatOptions={FLAT_SCALE_OPTIONS}
           value={resolvedCatalogKey ?? '__custom__'}
@@ -188,7 +188,7 @@ export default function Scales() {
         />
       </div>
 
-      <div className="mb-6 flex min-w-0 w-full flex-wrap items-end gap-3 -mx-4 px-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
+      <div className="flex min-w-0 w-full flex-wrap items-end gap-3">
         <div className="shrink-0">
           <TonicSearchCombobox value={tonicPitchClass} onPick={setTonicPitchClass} />
         </div>
@@ -199,7 +199,7 @@ export default function Scales() {
 
       {parsed.ok && (
         <section
-          className="mb-8 min-w-0 max-w-full -mx-4 px-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8"
+          className="min-w-0 max-w-full"
           aria-label="Scale degrees on 7-string fretboard"
         >
           <SevenStringScaleFretboard
@@ -215,7 +215,7 @@ export default function Scales() {
 
       {parsed.ok && twoStringSection && (
         <section
-          className="mb-8 min-w-0 max-w-full -mx-4 px-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8"
+          className="min-w-0 max-w-full"
           aria-label="Two-string patterns"
         >
           <TwoStringPatternGrid

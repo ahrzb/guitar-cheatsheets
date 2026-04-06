@@ -654,8 +654,8 @@ export default function Triads() {
   ]);
 
   return (
-    <div className="w-full min-w-0 max-w-full">
-      <div className="mb-8 w-full min-w-0 max-w-full lg:max-w-6xl xl:max-w-7xl">
+    <div className="w-full min-w-0 max-w-full space-y-8">
+      <div className="w-full min-w-0 max-w-full lg:max-w-6xl xl:max-w-7xl">
         <ReferenceScaleSearchCombobox
           flatOptions={FLAT_SCALE_OPTIONS}
           value={triadScaleKey ?? ''}
@@ -697,7 +697,7 @@ export default function Triads() {
       </div>
 
       {/* ── Filter bar ── */}
-      <div className="mb-8 flex flex-col gap-4 rounded-lg border border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-900/75 dark:shadow-inner dark:shadow-black/20">
+      <div className="flex flex-col gap-4 rounded-lg border border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-900/75 dark:shadow-inner dark:shadow-black/20">
         <div className="w-full min-w-0">
           <button
             type="button"

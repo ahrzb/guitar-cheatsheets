@@ -139,7 +139,7 @@ export default function BassOnADegreeCombobox({
 
   return (
     <div ref={containerRef} className={containerClassName}>
-      <div className="relative h-full min-w-0 bg-white dark:bg-gray-900">
+      <div className="relative h-full min-w-0 overflow-hidden bg-white dark:bg-gray-900">
         <input
           ref={inputRef}
           id="triads-bass-a-degree-input"

@@ -168,7 +168,7 @@ export default function ReferenceScaleSearchCombobox({
             onClear();
           }}
             className={`
-            flex min-w-[5.5rem] max-w-[7rem] shrink-0 flex-col items-stretch justify-center border-r border-stone-200 px-2.5 text-left transition-colors
+            flex min-w-[5.5rem] max-w-[7rem] shrink-0 flex-col items-stretch justify-center overflow-hidden rounded-l-xl border-r border-stone-200 px-2.5 text-left transition-colors
             dark:border-stone-600
             ${isCustom
               ? 'bg-stone-200/90 text-stone-800 dark:bg-stone-700/90 dark:text-stone-100'
@@ -186,7 +186,7 @@ export default function ReferenceScaleSearchCombobox({
             {isCustom ? 'Off' : 'On'}
           </span>
         </button>
-        <div className="relative min-w-0 flex-1 bg-white dark:bg-gray-900">
+        <div className="relative min-w-0 flex-1 overflow-hidden bg-white dark:bg-gray-900">
           <input
             ref={inputRef}
             id="reference-scale-search-input"

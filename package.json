@@ -10,7 +10,9 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "pages:create": "pnpx wrangler pages project create guitar-cheatsheet --production-branch master",
+    "pages:deploy": "npm run build && pnpx wrangler pages deploy dist --project-name=guitar-cheatsheet"
   },
   "dependencies": {
     "react": "^19.2.4",
