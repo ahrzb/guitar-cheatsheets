@@ -1,17 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import type { FlatScaleOption } from '../data/scaleHierarchy';
-
-function normalizeQuery(s: string) {
-  return s.trim().toLowerCase();
-}
-
-/** Every word in query must appear somewhere in searchText. */
-function optionMatches(option: FlatScaleOption, queryRaw: string) {
-  const q = normalizeQuery(queryRaw);
-  if (!q) return true;
-  const words = q.split(/\s+/).filter(Boolean);
-  return words.every((w) => option.searchText.includes(w));
-}
+import { filterFlatScaleOptions } from '../utils/scaleSearchFilter';
 
 type ScaleSearchComboboxProps = {
   value: string;
@@ -50,9 +39,10 @@ export default function ScaleSearchCombobox({
 
   const displayLabel = isCustom ? customLabel : selectedOption?.label ?? 'Choose…';
 
-  const filtered = useMemo(() => {
-    return flatOptions.filter((o: FlatScaleOption) => optionMatches(o, query));
-  }, [flatOptions, query]);
+  const filtered = useMemo(
+    () => filterFlatScaleOptions(flatOptions, query),
+    [flatOptions, query],
+  );
 
   useEffect(() => {
     if (!open) return;
@@ -169,7 +159,7 @@ export default function ScaleSearchCombobox({
         <ul
           id={listId}
           role="listbox"
-          className="absolute z-30 mt-1 max-h-72 w-full overflow-auto rounded-xl border border-stone-200 bg-white py-1 shadow-lg shadow-stone-900/10"
+          className="absolute z-30 mt-1 max-h-72 w-full overflow-auto rounded-xl border border-stone-200 bg-white py-1 shadow-lg shadow-stone-900/10 dark:border-stone-600 dark:bg-gray-900"
         >
           {filtered.length === 0 && (
             <li className="px-4 py-3 text-sm text-stone-500 dark:text-stone-400">No scales match “{query.trim()}”.</li>

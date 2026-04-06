@@ -1,7 +1,18 @@
 import { useEffect, useMemo, useState } from 'react';
 import ChordDiagram from '../components/ChordDiagram';
+import BassOnADegreeCombobox from '../components/BassOnADegreeCombobox';
+import ReferenceScaleSearchCombobox from '../components/ReferenceScaleSearchCombobox';
+import TriadOrganizeCombobox, {
+  type TriadOrganizeMode,
+} from '../components/TriadOrganizeCombobox';
 import ShapeFilterFretboard, { type ShapeFilterCols } from '../components/ShapeFilterFretboard';
 import type { ChordDiagramChord, HoverMode } from '../types/chordDiagram';
+import {
+  encodePickerKey,
+  findScale,
+  getFlatScaleOptions,
+  parsePickerKey,
+} from '../data/scaleHierarchy';
 import {
   shapeGridAnchorCol,
   shapeGridWidth,
@@ -46,37 +57,39 @@ const MODES = {
   'Locrian':       { intervals: [0,1,3,5,6,8,10],      degrees: ['1','b2','b3','4','b5','b6','b7'] },
 };
 
-/** Scale family → which MODES keys belong to it (filter UI: scale type → mode). */
-const SCALE_TYPES = {
-  diatonic: {
-    label: 'Diatonic (major & modes)',
-    modeKeys: [
-      'Major',
-      'Dorian',
-      'Phrygian',
-      'Lydian',
-      'Mixolydian',
-      'Natural Minor',
-      'Locrian',
-    ],
-  },
-  harmonic_minor: {
-    label: 'Harmonic minor',
-    modeKeys: [
-      'Harmonic Minor',
-      'Hm · Locrian nat.6',
-      'Hm · Ionian #5',
-      'Hm · Dorian #4',
-      'Hm · Phrygian dominant',
-      'Hm · Lydian #2',
-      'Hm · Ultra Locrian',
-    ],
-  },
-};
-
 type ModeKey = keyof typeof MODES;
-type ScaleTypeKey = keyof typeof SCALE_TYPES;
 type ModeData = HoverMode;
+
+/** Matches degree labels on the Scales page / catalog steps. */
+const CHROMATIC_SLOTS = [
+  { st: 0, label: '1' },
+  { st: 1, label: 'b2' },
+  { st: 2, label: '2' },
+  { st: 3, label: 'b3' },
+  { st: 4, label: '3' },
+  { st: 5, label: '4' },
+  { st: 6, label: 'b5' },
+  { st: 7, label: '5' },
+  { st: 8, label: 'b6' },
+  { st: 9, label: '6' },
+  { st: 10, label: 'b7' },
+  { st: 11, label: '7' },
+] as const;
+
+const FLAT_SCALE_OPTIONS = getFlatScaleOptions();
+const DEFAULT_TRIADS_SCALE_KEY = encodePickerKey('diatonic', 'church_modes', 'aeolian');
+
+function slotLabelForSemitone(st: number): string {
+  const slot = CHROMATIC_SLOTS.find((s) => s.st === st);
+  return slot?.label ?? '?';
+}
+
+/** Build `HoverMode` from a catalog scale (same ordering as Scales interval list). */
+function hoverModeFromCatalogSteps(steps: readonly number[]): HoverMode {
+  const intervals = [...steps].sort((a, b) => a - b);
+  const degrees = intervals.map(slotLabelForSemitone);
+  return { intervals, degrees };
+}
 
 export type AdgTriadShape = ChordDiagramChord & {
   displayStrings: readonly number[];
@@ -111,11 +124,23 @@ function semitonesForDegreeLabel(lbl: string | null | undefined): number | undef
   return LABEL_ST[lbl as LabelDegreeKey];
 }
 
-const ROMAN = ['I','II','III','IV','V','VI','VII'] as const;
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'] as const;
+const ROMAN_EXTENDED = [
+  'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII',
+] as const;
 
-function makeRoman(degIdx: number, quality: string): string {
-  const r = ROMAN[((degIdx % 7) + 7) % 7];
-  if (r === undefined) return '?';
+function scaleDegreeRomanNumeral(degIdx: number, scaleLen: number): string {
+  const i = ((degIdx % scaleLen) + scaleLen) % scaleLen;
+  if (scaleLen === 7) {
+    const r = ROMAN[((degIdx % 7) + 7) % 7];
+    return r ?? '?';
+  }
+  return ROMAN_EXTENDED[i] ?? `°${i + 1}`;
+}
+
+function makeRoman(degIdx: number, quality: string, scaleLen: number): string {
+  const r = scaleDegreeRomanNumeral(degIdx, scaleLen);
+  if (r === '?') return '?';
   switch (quality) {
     case 'Major':       return r;
     case 'Minor':       return r.toLowerCase();
@@ -131,17 +156,19 @@ function makeRoman(degIdx: number, quality: string): string {
   }
 }
 
-/** Diatonic triad on this scale step → harmonic-analysis Roman (i, ii°, III, …). */
+/** Triad on this scale step → harmonic-analysis Roman (i, ii°, III, …). */
 function diatonicTriadRoman(modeIntervals: number[], rootIdx: number): string {
-  const r = ((rootIdx % 7) + 7) % 7;
+  const n = modeIntervals.length;
+  if (n < 3) return '';
+  const r = ((rootIdx % n) + n) % n;
   const p0 = modeIntervals[r];
-  const p1 = modeIntervals[(r + 2) % 7];
-  const p2 = modeIntervals[(r + 4) % 7];
+  const p1 = modeIntervals[(r + 2) % n];
+  const p2 = modeIntervals[(r + 4) % n];
   if (p0 === undefined || p1 === undefined || p2 === undefined) return '';
   const third = (p1 - p0 + 12) % 12;
   const fifth = (p2 - p0 + 12) % 12;
-  const num = ROMAN[r];
-  if (num === undefined) return '';
+  const num = scaleDegreeRomanNumeral(r, n);
+  if (num === '?') return '';
   if (third === 3 && fifth === 7) return num.toLowerCase();
   if (third === 4 && fifth === 7) return num;
   if (third === 3 && fifth === 6) return `${num.toLowerCase()}°`;
@@ -210,8 +237,9 @@ function getDiatonicMatches(
   if (noteInts.some((n) => n === undefined)) return [];
   const notes = noteInts as number[];
 
+  const n = modeIntervals.length;
   const matches: { degreeIdx: number; rootIdx: number; roman: string }[] = [];
-  for (let di = 0; di < 7; di++) {
+  for (let di = 0; di < n; di++) {
     const aPitch = modeIntervals[di];
     if (aPitch === undefined) continue;
     const rootPitch = (aPitch - aInt + 12) % 12;
@@ -221,7 +249,7 @@ function getDiatonicMatches(
 
     if (!notes.every(ci => modeIntervals.includes((rootPitch + ci) % 12))) continue;
 
-    const roman = makeRoman(rootIdx, qualityName);
+    const roman = makeRoman(rootIdx, qualityName, n);
     matches.push({
       degreeIdx: di,
       rootIdx,
@@ -559,21 +587,21 @@ function NoScaleScalesHover({
 // ── Component ──────────────────────────────────────────────────────────────────
 
 export default function Triads() {
-  const [scaleTypeId, setScaleTypeId] = useState<ScaleTypeKey | null>('diatonic');
-  const [modeName, setModeName] = useState<ModeKey | ''>('Natural Minor');
-  const [filterDeg, setFilterDeg] = useState<number | null>(null); // 0-6 index into mode degrees
+  const [triadScaleKey, setTriadScaleKey] = useState<string | null>(DEFAULT_TRIADS_SCALE_KEY);
+  const [filterDeg, setFilterDeg] = useState<number | null>(null); // index into modeData.intervals
   const [maxSpread, setMaxSpread] = useState(6);
   /** [A col, D col | null, G col | null]; null state → derive from anchor */
   const [shapeFilterCols, setShapeFilterCols] = useState<ShapeFilterCols | null>(null);
   /** 'quality' = sections by chord type; 'degree' = by scale degree on A (only when a mode is selected) */
-  const [groupBy, setGroupBy]     = useState('quality');
+  const [groupBy, setGroupBy] = useState<TriadOrganizeMode>('quality');
   const [modificationsOn, setModificationsOn] = useState<Record<string, boolean>>(() =>
     defaultModificationsOn(),
   );
   /** When false, only root-position voicings (hide 1st / 2nd inv.). */
   const [showInversions, setShowInversions] = useState(true);
-  const [modsSectionOpen, setModsSectionOpen] = useState(true);
+  const [modsSectionOpen, setModsSectionOpen] = useState(false);
   const [shapeFilterSectionOpen, setShapeFilterSectionOpen] = useState(false);
+  const [maxSpreadSectionOpen, setMaxSpreadSectionOpen] = useState(false);
 
   const shapeAnchorCol = shapeGridAnchorCol(maxSpread);
   const shapeGridW = shapeGridWidth(maxSpread);
@@ -589,8 +617,12 @@ export default function Triads() {
     setShapeFilterCols(null);
   }, [maxSpread]);
 
-  const modeData: ModeData | null =
-    scaleTypeId != null && modeName !== '' && modeName in MODES ? MODES[modeName as ModeKey] : null;
+  const modeData = useMemo((): ModeData | null => {
+    if (triadScaleKey == null) return null;
+    const { familyId, branchId, scaleId } = parsePickerKey(triadScaleKey);
+    const sc = findScale(familyId, branchId, scaleId);
+    return hoverModeFromCatalogSteps(sc.steps);
+  }, [triadScaleKey]);
 
   const modsEnabledCount = useMemo(
     () => QUALITIES.reduce((n, q) => n + (modificationsOn[q.name] ? 1 : 0), 0),
@@ -623,161 +655,93 @@ export default function Triads() {
 
   return (
     <div className="w-full min-w-0 max-w-full">
-      <h2 className="mb-1 text-lg font-semibold uppercase tracking-wide text-gray-700 dark:text-gray-200">
-        Triads — A · D · G strings
-      </h2>
-      <p className="mb-6 text-xs text-gray-400 dark:text-gray-500">
-        All movable shapes. A string at fret 0; negative = toward nut, positive = toward bridge.
-      </p>
+      <div className="mb-8 w-full min-w-0 max-w-full lg:max-w-6xl xl:max-w-7xl">
+        <ReferenceScaleSearchCombobox
+          flatOptions={FLAT_SCALE_OPTIONS}
+          value={triadScaleKey ?? ''}
+          isCustom={triadScaleKey === null}
+          onPick={(picked) => {
+            setTriadScaleKey(picked);
+            setFilterDeg(null);
+          }}
+          onClear={() => {
+            setTriadScaleKey(null);
+            setFilterDeg(null);
+            setGroupBy('quality');
+          }}
+          containerClassName="relative w-full min-w-0 max-w-full lg:max-w-6xl xl:max-w-7xl"
+          inputAriaLabel="Search or choose a reference scale for triads"
+          continuation={
+            modeData ? (
+              <>
+                <BassOnADegreeCombobox
+                  degrees={modeData.degrees}
+                  value={filterDeg}
+                  onPick={setFilterDeg}
+                  containerClassName="relative h-full min-h-0 min-w-0 flex-1"
+                  inputAriaLabel="Bass on A — search or choose any or a scale step"
+                  isTrailingShellSegment={false}
+                />
+                <div
+                  className="w-px shrink-0 self-stretch bg-stone-200 dark:bg-stone-600"
+                  aria-hidden
+                />
+                <TriadOrganizeCombobox
+                  value={groupBy}
+                  onPick={setGroupBy}
+                />
+              </>
+            ) : undefined
+          }
+        />
+      </div>
 
       {/* ── Filter bar ── */}
       <div className="mb-8 flex flex-col gap-4 rounded-lg border border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-900/75 dark:shadow-inner dark:shadow-black/20">
-        <div className="flex flex-wrap items-start gap-6">
-        {/* Scale type → mode → low note (A) */}
-        <div>
-          <div className="mb-1 text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
-            Scale type
-          </div>
-          <select
-            value={scaleTypeId ?? ''}
-            onChange={(e) => {
-              const v = e.target.value;
-              if (!v) {
-                setScaleTypeId(null);
-                setModeName('');
-                setFilterDeg(null);
-                setGroupBy('quality');
-                return;
-              }
-              const st = v as ScaleTypeKey;
-              setScaleTypeId(st);
-              const keys = SCALE_TYPES[st].modeKeys;
-              const first = keys[0];
-              setModeName((prev) =>
-                keys.includes(prev) ? prev : first != null ? (first as ModeKey) : '',
-              );
-              setFilterDeg(null);
-            }}
-            className="min-w-[12rem] rounded border border-gray-300 bg-white px-2 py-1 text-sm text-gray-800 dark:border-gray-600 dark:bg-gray-950 dark:text-gray-100"
+        <div className="w-full min-w-0">
+          <button
+            type="button"
+            onClick={() => setMaxSpreadSectionOpen((o) => !o)}
+            className="-ml-0.5 flex min-w-0 items-center gap-2 rounded-md py-0.5 pl-0.5 pr-2 text-left transition-colors hover:bg-gray-200/60 dark:hover:bg-gray-800/70"
+            aria-expanded={maxSpreadSectionOpen}
+            aria-controls="triads-max-spread-panel"
+            id="triads-max-spread-heading"
           >
-            <option value="">(no scale)</option>
-            {Object.entries(SCALE_TYPES).map(([id, { label }]) => (
-              <option key={id} value={id}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        {scaleTypeId && (
-          <div>
-            <div className="mb-1 text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
-              Mode
-            </div>
-            <select
-              value={modeName}
-              onChange={(e) => {
-                setModeName(e.target.value as ModeKey);
-                setFilterDeg(null);
-              }}
-              className="min-w-[11rem] rounded border border-gray-300 bg-white px-2 py-1 text-sm text-gray-800 dark:border-gray-600 dark:bg-gray-950 dark:text-gray-100"
+            <span className="w-3 shrink-0 text-[10px] font-mono text-gray-400" aria-hidden>
+              {maxSpreadSectionOpen ? '▼' : '▶'}
+            </span>
+            <span className="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
+              Max fret spread
+            </span>
+            <span className="text-[11px] tabular-nums text-gray-400 dark:text-gray-500">
+              {maxSpread}
+            </span>
+          </button>
+          {maxSpreadSectionOpen && (
+            <div
+              id="triads-max-spread-panel"
+              className="mt-3 min-w-0"
+              role="region"
+              aria-labelledby="triads-max-spread-heading"
             >
-              {(SCALE_TYPES[scaleTypeId].modeKeys as ModeKey[]).map((key) => (
-                <option key={key} value={key}>
-                  {key}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
-
-        {modeData && (
-          <div>
-            <div className="mb-1 text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
-              Low note (A string)
+              <div className="flex items-center gap-2">
+                <input
+                  type="number"
+                  min={0}
+                  max={18}
+                  value={maxSpread}
+                  onChange={(e) => {
+                    const v = parseInt(e.target.value, 10);
+                    if (!Number.isFinite(v)) return;
+                    setMaxSpread(Math.min(18, Math.max(0, v)));
+                  }}
+                  className="w-16 rounded border border-gray-300 bg-white px-2 py-1 font-mono text-sm text-gray-800 dark:border-gray-600 dark:bg-gray-950 dark:text-gray-100"
+                  aria-label="Maximum fret span"
+                />
+                <span className="text-xs text-gray-500 dark:text-gray-400">frets (max − min)</span>
+              </div>
             </div>
-            <div className="flex flex-wrap gap-1">
-              <button
-                type="button"
-                onClick={() => setFilterDeg(null)}
-                className={`rounded border px-2 py-1 text-xs transition-colors ${
-                  filterDeg === null
-                    ? 'border-gray-800 bg-gray-800 text-white dark:border-amber-600 dark:bg-amber-600 dark:text-white'
-                    : 'border-gray-300 bg-white text-gray-700 hover:border-gray-500 dark:border-gray-600 dark:bg-gray-950/80 dark:text-gray-300 dark:hover:border-gray-500 dark:hover:bg-gray-900'
-                }`}
-              >
-                all
-              </button>
-              {modeData.degrees.map((deg, i) => (
-                <button
-                  key={i}
-                  type="button"
-                  onClick={() => setFilterDeg(filterDeg === i ? null : i)}
-                  className={`rounded border px-2 py-1 font-mono text-xs transition-colors ${
-                    filterDeg === i
-                      ? 'border-gray-800 bg-gray-800 text-white dark:border-amber-600 dark:bg-amber-600 dark:text-white'
-                      : 'border-gray-300 bg-white text-gray-700 hover:border-gray-500 dark:border-gray-600 dark:bg-gray-950/80 dark:text-gray-300 dark:hover:border-gray-500 dark:hover:bg-gray-900'
-                  }`}
-                >
-                  {deg}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {modeData && (
-          <div>
-            <div className="mb-1 text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
-              Organize
-            </div>
-            <div className="flex flex-wrap gap-1">
-              <button
-                type="button"
-                onClick={() => setGroupBy('quality')}
-                className={`rounded border px-2 py-1 text-xs transition-colors ${
-                  groupBy === 'quality'
-                    ? 'border-gray-800 bg-gray-800 text-white dark:border-amber-600 dark:bg-amber-600 dark:text-white'
-                    : 'border-gray-300 bg-white text-gray-700 hover:border-gray-500 dark:border-gray-600 dark:bg-gray-950/80 dark:text-gray-300 dark:hover:border-gray-500 dark:hover:bg-gray-900'
-                }`}
-              >
-                Chord type
-              </button>
-              <button
-                type="button"
-                onClick={() => setGroupBy('degree')}
-                className={`rounded border px-2 py-1 text-xs transition-colors ${
-                  groupBy === 'degree'
-                    ? 'border-gray-800 bg-gray-800 text-white dark:border-amber-600 dark:bg-amber-600 dark:text-white'
-                    : 'border-gray-300 bg-white text-gray-700 hover:border-gray-500 dark:border-gray-600 dark:bg-gray-950/80 dark:text-gray-300 dark:hover:border-gray-500 dark:hover:bg-gray-900'
-                }`}
-              >
-                Chord in key
-              </button>
-            </div>
-          </div>
-        )}
-
-        <div>
-          <div className="mb-1 text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
-            Max fret spread
-          </div>
-          <div className="flex items-center gap-2">
-            <input
-              type="number"
-              min={0}
-              max={18}
-              value={maxSpread}
-              onChange={(e) => {
-                const v = parseInt(e.target.value, 10);
-                if (!Number.isFinite(v)) return;
-                setMaxSpread(Math.min(18, Math.max(0, v)));
-              }}
-              className="w-16 rounded border border-gray-300 bg-white px-2 py-1 font-mono text-sm text-gray-800 dark:border-gray-600 dark:bg-gray-950 dark:text-gray-100"
-            />
-            <span className="text-xs text-gray-500 dark:text-gray-400">frets (max − min)</span>
-          </div>
-        </div>
+          )}
         </div>
 
         <div className="w-full min-w-0 border-t border-gray-200 pt-4 dark:border-gray-700">
@@ -942,7 +906,10 @@ export default function Triads() {
       <div className="space-y-10">
         {modeData && groupBy === 'degree'
           ? (() => {
-              const buckets: TriadGridItem[][] = Array.from({ length: 7 }, () => []);
+              const buckets: TriadGridItem[][] = Array.from(
+                { length: modeData.intervals.length },
+                () => [],
+              );
               for (const { name: qualityName, formula, shapes } of QUALITIES) {
                 if (!modificationsOn[qualityName]) continue;
                 for (const shape of shapes) {

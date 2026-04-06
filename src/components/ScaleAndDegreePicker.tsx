@@ -177,7 +177,7 @@ export default function ScaleAndDegreePicker({
             const inScale = activeSteps.has(st);
             const context = contextSteps?.has(st) ?? false;
             const locked = st === 0;
-            const note = PITCH_CLASS_NAMES[(tonicPitchClass + st) % 12];
+            const note = PITCH_CLASS_NAMES[(tonicPitchClass + st) % 12] ?? '';
             const hintSuffix = hint ? ` · ${hint}` : '';
             const tip = locked
               ? `Root: always in scale (emerald). Same as colored root dot on the fretboard${hintSuffix}.`
