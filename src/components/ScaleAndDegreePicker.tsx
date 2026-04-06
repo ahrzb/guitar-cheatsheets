@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { PITCH_CLASS_NAMES } from '../utils/noteLabel';
+import { DEGREE_COLORS } from '../utils/musicDegrees';
 
 const TOOLTIP_HOVER_MS = 900;
 
@@ -180,9 +181,9 @@ export default function ScaleAndDegreePicker({
             const note = PITCH_CLASS_NAMES[(tonicPitchClass + st) % 12] ?? '';
             const hintSuffix = hint ? ` · ${hint}` : '';
             const tip = locked
-              ? `Root: always in scale (emerald). Same as colored root dot on the fretboard${hintSuffix}.`
+              ? `Root: always in scale (amber degree color). Same as root dot on the fretboard${hintSuffix}.`
               : inScale
-                ? `In scale (emerald) — colored degree dot on fretboard. Click → context only (slate dot, not in scale formula)${hintSuffix}. ${label} = ${note}`
+                ? `In scale — degree color matches two-string / scale strip. Click → context only (slate), not in scale formula${hintSuffix}. ${label} = ${note}`
                 : context
                   ? `Context only (slate) — shown as slate reference dot, not a scale degree. Click → off (hidden)${hintSuffix}. ${label} = ${note}`
                   : `Off — not shown on fretboard. Click → add to scale (emerald)${hintSuffix}. ${label} = ${note}`;
@@ -200,10 +201,11 @@ export default function ScaleAndDegreePicker({
                   ? 'font-medium text-slate-600 dark:text-slate-400'
                   : 'font-normal text-stone-400/80 dark:text-stone-600';
             const ariaPressed = locked || inScale;
+            const inScalePal = DEGREE_COLORS[label] ?? 'bg-emerald-600 text-white';
             const btnVisual = locked
-              ? 'border-emerald-800 bg-emerald-600 text-white shadow-sm ring-2 ring-amber-400 ring-offset-1 ring-offset-white dark:border-emerald-500 dark:bg-emerald-600 dark:ring-amber-400 dark:ring-offset-gray-950'
+              ? `${DEGREE_COLORS['1']} border border-amber-800/90 shadow-sm ring-2 ring-amber-400 ring-offset-1 ring-offset-white dark:border-amber-400/80 dark:ring-amber-400 dark:ring-offset-gray-950`
               : inScale
-                ? 'border-emerald-800 bg-emerald-700 text-white shadow-sm dark:border-emerald-500 dark:bg-emerald-600'
+                ? `${inScalePal} border border-black/20 shadow-sm dark:border-white/20`
                 : context
                   ? 'border-2 border-slate-400 bg-slate-500 text-white shadow-sm dark:border-slate-400 dark:bg-slate-600 dark:text-white'
                   : 'border-2 border-dashed border-stone-300 bg-stone-50 text-stone-500 hover:border-stone-400 hover:bg-stone-100/80 dark:border-stone-600 dark:bg-stone-950/70 dark:text-stone-500 dark:hover:border-stone-500 dark:hover:bg-stone-900/80';

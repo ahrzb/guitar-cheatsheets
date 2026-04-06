@@ -1,3 +1,19 @@
+/** Canonical degree symbol for semitone steps 0…11 (matches Scales chromatic strip / fretboard). */
+export const SEMITONE_TO_DEGREE_LABEL: Record<number, string> = {
+  0: '1',
+  1: 'b2',
+  2: '2',
+  3: 'b3',
+  4: '3',
+  5: '4',
+  6: 'b5',
+  7: '5',
+  8: 'b6',
+  9: '6',
+  10: 'b7',
+  11: '7',
+};
+
 /** Semitone offset from local scale degree 1 for validation & pitch naming. */
 export const DEGREE_SEMITONES: Record<string, number> = {
   '1': 0,
@@ -21,23 +37,23 @@ export const DEGREE_SEMITONES: Record<string, number> = {
 
 /** Tailwind-aligned circle backgrounds (TwoStringFretboard). */
 export const DEGREE_COLORS: Record<string, string> = {
-  '1': 'bg-amber-500   text-white',
-  b2: 'bg-pink-500    text-white',
-  '#1': 'bg-pink-500    text-white',
-  '2': 'bg-teal-500    text-white',
-  b3: 'bg-green-600   text-white',
-  '#2': 'bg-green-600   text-white',
+  '1': 'bg-amber-500 text-white',
+  b2: 'bg-pink-500 text-white',
+  '#1': 'bg-pink-500 text-white',
+  '2': 'bg-teal-500 text-white',
+  b3: 'bg-green-600 text-white',
+  '#2': 'bg-green-600 text-white',
   '3': 'bg-emerald-400 text-white',
-  '4': 'bg-orange-500  text-white',
-  b5: 'bg-red-500     text-white',
-  '#4': 'bg-red-500     text-white',
-  '5': 'bg-blue-500    text-white',
-  b6: 'bg-indigo-400  text-white',
-  '#5': 'bg-indigo-400  text-white',
-  '6': 'bg-cyan-500    text-white',
-  b7: 'bg-purple-500  text-white',
-  '#6': 'bg-purple-500  text-white',
-  '7': 'bg-rose-600    text-white',
+  '4': 'bg-orange-500 text-white',
+  b5: 'bg-red-500 text-white',
+  '#4': 'bg-red-500 text-white',
+  '5': 'bg-blue-500 text-white',
+  b6: 'bg-indigo-400 text-white',
+  '#5': 'bg-indigo-400 text-white',
+  '6': 'bg-cyan-500 text-white',
+  b7: 'bg-purple-500 text-white',
+  '#6': 'bg-purple-500 text-white',
+  '7': 'bg-rose-600 text-white',
 };
 
 /** Solid fills for SVG (matches DEGREE_COLORS). */

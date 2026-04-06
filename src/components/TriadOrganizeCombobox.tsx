@@ -15,13 +15,13 @@ type Opt = {
 const OPTIONS: Opt[] = [
   {
     value: 'quality',
-    label: 'Chord type',
-    searchText: 'chord type quality triad major minor section',
+    label: 'Chord quality',
+    searchText: 'chord quality quality triad major minor section',
   },
   {
     value: 'degree',
-    label: 'Chord in key',
-    searchText: 'chord in key degree roman analysis scale',
+    label: 'Scale degree',
+    searchText: 'scale degree chord in key roman analysis',
   },
 ];
 
@@ -43,8 +43,8 @@ type Props = {
 export default function TriadOrganizeCombobox({
   value,
   onPick,
-  containerClassName = 'relative h-full min-h-0 min-w-0 flex-1 basis-0 sm:max-w-[13.5rem] sm:flex-none sm:basis-[13.5rem]',
-  inputAriaLabel = 'Organize grid — chord type or chord in key',
+  containerClassName = 'relative shrink-0',
+  inputAriaLabel = 'Page layout — group triads by chord quality or scale degree',
 }: Props) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -53,7 +53,7 @@ export default function TriadOrganizeCombobox({
   const inputRef = useRef<HTMLInputElement>(null);
 
   const selected = useMemo(() => OPTIONS.find((o) => o.value === value), [value]);
-  const displayLabel = selected?.label ?? 'Chord type';
+  const displayLabel = selected?.label ?? 'Chord quality';
 
   const filtered = useMemo(
     () => OPTIONS.filter((o) => optionMatches(o, query)),
@@ -124,41 +124,55 @@ export default function TriadOrganizeCombobox({
 
   return (
     <div ref={containerRef} className={containerClassName}>
-      <div className="relative h-full min-w-0 overflow-hidden rounded-r-xl bg-white dark:bg-gray-900">
-        <input
-          ref={inputRef}
-          id="triads-organize-input"
-          type="text"
-          role="combobox"
-          aria-label={inputAriaLabel}
-          aria-expanded={open}
-          aria-controls={listId}
-          aria-autocomplete="list"
-          autoComplete="off"
-          placeholder="Organize"
-          value={open ? query : displayLabel}
-          onChange={(e) => {
-            setQuery(e.target.value);
-            if (!open) setOpen(true);
-          }}
-          onFocus={() => {
-            setOpen(true);
-            setQuery('');
-          }}
-          onKeyDown={onKeyDown}
-          className={
-            `w-full min-w-0 border-0 bg-transparent py-3 pl-3 pr-10 text-sm text-stone-900 placeholder:text-stone-500 shadow-none ring-0
-            rounded-none
-            focus:border-0 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-stone-900/12
-            dark:text-stone-100 dark:placeholder:text-stone-500 dark:focus:ring-stone-100/18`
-          }
-        />
-        <span
-          className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium text-stone-400 dark:text-stone-500"
+      <div className="flex min-h-11 max-w-[9.25rem] shrink-0 overflow-hidden rounded-r-xl bg-white dark:bg-gray-900">
+        <div
+          className="flex w-[2.125rem] shrink-0 flex-col items-center justify-center border-r border-stone-200 bg-stone-100/85 px-0.5 py-0.5 dark:border-stone-600 dark:bg-gray-800/75"
           aria-hidden
         >
-          ⌕
-        </span>
+          <span className="text-[7px] font-bold uppercase leading-tight tracking-wide text-stone-500 dark:text-stone-400">
+            Page
+          </span>
+          <span className="text-[7px] font-bold uppercase leading-tight tracking-wide text-stone-500 dark:text-stone-400">
+            layout
+          </span>
+        </div>
+        <div className="relative min-w-0 flex-1">
+          <input
+            ref={inputRef}
+            id="triads-organize-input"
+            type="text"
+            role="combobox"
+            aria-label={inputAriaLabel}
+            aria-expanded={open}
+            aria-controls={listId}
+            aria-autocomplete="list"
+            autoComplete="off"
+            placeholder=""
+            title="How triad sections are arranged on this page"
+            value={open ? query : displayLabel}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              if (!open) setOpen(true);
+            }}
+            onFocus={() => {
+              setOpen(true);
+              setQuery('');
+            }}
+            onKeyDown={onKeyDown}
+            className={
+              `h-11 min-h-11 w-full min-w-0 border-0 bg-transparent py-0 pl-2 pr-7 text-left text-xs font-medium text-stone-900 shadow-none ring-0 ` +
+              `rounded-none placeholder:text-stone-400 ` +
+              `focus:border-0 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-stone-900/12 ` +
+              `dark:text-stone-100 dark:placeholder:text-stone-500 dark:focus:ring-stone-100/18`
+            }
+          />
+          <span
+            className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[10px] font-medium text-stone-400 dark:text-stone-500"
+            aria-hidden
+          >
+            ⌕
+          </span>
+        </div>
       </div>
 
       {open && (

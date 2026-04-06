@@ -592,7 +592,7 @@ export default function Triads() {
   const [maxSpread, setMaxSpread] = useState(6);
   /** [A col, D col | null, G col | null]; null state → derive from anchor */
   const [shapeFilterCols, setShapeFilterCols] = useState<ShapeFilterCols | null>(null);
-  /** 'quality' = sections by chord type; 'degree' = by scale degree on A (only when a mode is selected) */
+  /** 'quality' = sections by triad quality; 'degree' = by scale degree on A (only when a mode is selected) */
   const [groupBy, setGroupBy] = useState<TriadOrganizeMode>('quality');
   const [modificationsOn, setModificationsOn] = useState<Record<string, boolean>>(() =>
     defaultModificationsOn(),
@@ -655,7 +655,7 @@ export default function Triads() {
 
   return (
     <div className="w-full min-w-0 max-w-full space-y-8">
-      <div className="w-full min-w-0 max-w-full lg:max-w-6xl xl:max-w-7xl">
+      <div className="w-full min-w-0 max-w-full">
         <ReferenceScaleSearchCombobox
           flatOptions={FLAT_SCALE_OPTIONS}
           value={triadScaleKey ?? ''}
@@ -669,7 +669,7 @@ export default function Triads() {
             setFilterDeg(null);
             setGroupBy('quality');
           }}
-          containerClassName="relative w-full min-w-0 max-w-full lg:max-w-6xl xl:max-w-7xl"
+          containerClassName="relative w-full min-w-0 max-w-full"
           inputAriaLabel="Search or choose a reference scale for triads"
           continuation={
             modeData ? (
@@ -678,8 +678,8 @@ export default function Triads() {
                   degrees={modeData.degrees}
                   value={filterDeg}
                   onPick={setFilterDeg}
-                  containerClassName="relative h-full min-h-0 min-w-0 flex-1"
-                  inputAriaLabel="Bass on A — search or choose any or a scale step"
+                  containerClassName="relative shrink-0 self-stretch"
+                  inputAriaLabel="Bass on A"
                   isTrailingShellSegment={false}
                 />
                 <div

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import type { FlatScaleOption } from '../data/scaleHierarchy';
 import { filterFlatScaleOptions } from '../utils/scaleSearchFilter';
+import { ScaleDegreeChips } from './ScaleDegreeChips';
 
 type ScaleSearchComboboxProps = {
   value: string;
@@ -14,7 +15,7 @@ type ScaleSearchComboboxProps = {
   inputAriaLabel?: string;
 };
 
-/** Searchable scale picker: type to filter by name, group, or aliases. */
+/** Searchable scale picker: native-select-style trigger; search + degree-colored rows in the list. */
 export default function ScaleSearchCombobox({
   value,
   isCustom,
@@ -30,14 +31,14 @@ export default function ScaleSearchCombobox({
   const [query, setQuery] = useState('');
   const [highlight, setHighlight] = useState(0);
   const containerRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
   const selectedOption = useMemo(
     () => flatOptions.find((o: FlatScaleOption) => o.value === value),
     [flatOptions, value],
   );
 
-  const displayLabel = isCustom ? customLabel : selectedOption?.label ?? 'Choose…';
+  const displayLabel = isCustom ? customLabel : selectedOption?.label ?? 'Choose a scale…';
 
   const filtered = useMemo(
     () => filterFlatScaleOptions(flatOptions, query),
@@ -48,6 +49,12 @@ export default function ScaleSearchCombobox({
     if (!open) return;
     setHighlight(0);
   }, [query, open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const id = requestAnimationFrame(() => searchInputRef.current?.focus());
+    return () => cancelAnimationFrame(id);
+  }, [open]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -67,28 +74,20 @@ export default function ScaleSearchCombobox({
       onPick(opt.value);
       setOpen(false);
       setQuery('');
-      inputRef.current?.blur();
     },
     [onPick],
   );
 
-  const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (!open && (e.key === 'ArrowDown' || e.key === 'Enter')) {
-      setOpen(true);
-      setQuery('');
-      e.preventDefault();
-      return;
-    }
-    if (!open) return;
-
+  const onSearchKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Escape') {
       setOpen(false);
       setQuery('');
       e.preventDefault();
       return;
     }
+    const maxH = Math.max(0, filtered.length - 1);
     if (e.key === 'ArrowDown') {
-      setHighlight((h) => Math.min(h + 1, Math.max(0, filtered.length - 1)));
+      setHighlight((h) => Math.min(h + 1, maxH));
       e.preventDefault();
       return;
     }
@@ -104,49 +103,51 @@ export default function ScaleSearchCombobox({
   };
 
   const listId = 'scale-search-listbox';
-
-  const inputPadding = compact ? 'py-2' : 'py-3';
+  const triggerPad = compact ? 'py-2 pl-3 pr-3' : 'py-2.5 pl-4 pr-3';
 
   return (
     <div ref={containerRef} className={containerClassName}>
-      <div className="relative">
-        <input
-          ref={inputRef}
-          id="scale-search-input"
-          type="text"
-          role="combobox"
-          aria-label={inputAriaLabel}
-          aria-expanded={open}
-          aria-controls={listId}
-          aria-autocomplete="list"
-          autoComplete="off"
-          placeholder={displayLabel}
-          value={open ? query : ''}
-          onChange={(e) => {
-            setQuery(e.target.value);
-            if (!open) setOpen(true);
-          }}
-          onFocus={() => {
-            setOpen(true);
-            setQuery('');
-          }}
-          onKeyDown={onKeyDown}
-          className={
-            `w-full rounded-xl border border-stone-200/90 bg-white pl-4 pr-11 text-sm text-stone-900 placeholder:text-stone-500
-            shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-shadow
-            focus:border-stone-400 focus:outline-none focus:ring-2 focus:ring-stone-900/15 focus:ring-offset-2
-            hover:border-stone-300 dark:border-stone-600 dark:bg-gray-900 dark:text-stone-100 dark:placeholder:text-stone-500
-            dark:focus:border-stone-500 dark:focus:ring-stone-100/25 dark:focus:ring-offset-gray-950 dark:hover:border-stone-500 ` +
-            inputPadding
+      <button
+        type="button"
+        className={
+          `flex w-full items-center gap-2 rounded-xl border border-stone-200/90 bg-white text-left text-sm text-stone-900 shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-shadow ` +
+          `hover:border-stone-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-900/15 focus-visible:ring-offset-2 ` +
+          `dark:border-stone-600 dark:bg-gray-900 dark:text-stone-100 dark:hover:border-stone-500 dark:focus-visible:ring-stone-100/25 dark:focus-visible:ring-offset-gray-950 ` +
+          triggerPad
+        }
+        aria-expanded={open}
+        aria-haspopup="listbox"
+        aria-controls={open ? listId : undefined}
+        onClick={() => {
+          setOpen((o) => {
+            if (o) setQuery('');
+            return !o;
+          });
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            setOpen((o) => {
+              if (o) return false;
+              setQuery('');
+              return true;
+            });
           }
-        />
+        }}
+      >
+        <span className="min-w-0 flex-1 truncate font-medium">{displayLabel}</span>
+        {selectedOption && !isCustom ? (
+          <span className="hidden shrink-0 sm:flex">
+            <ScaleDegreeChips steps={selectedOption.steps} />
+          </span>
+        ) : null}
         <span
-          className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-medium text-stone-400 dark:text-stone-500"
+          className="shrink-0 text-stone-400 tabular-nums dark:text-stone-500"
           aria-hidden
         >
-          ⌕
+          {open ? '▴' : '▾'}
         </span>
-      </div>
+      </button>
 
       {showSelectionCaption && !open && !isCustom && selectedOption && (
         <p className="mt-1.5 truncate text-xs text-stone-500 dark:text-stone-400" title={selectedOption.groupLabel}>
@@ -156,42 +157,84 @@ export default function ScaleSearchCombobox({
       )}
 
       {open && (
-        <ul
-          id={listId}
-          role="listbox"
-          className="absolute z-30 mt-1 max-h-72 w-full overflow-auto rounded-xl border border-stone-200 bg-white py-1 shadow-lg shadow-stone-900/10 dark:border-stone-600 dark:bg-gray-900"
+        <div
+          className="absolute z-30 mt-1 w-full overflow-hidden rounded-xl border border-stone-200 bg-white shadow-lg shadow-stone-900/10 dark:border-stone-600 dark:bg-gray-900"
+          role="presentation"
         >
-          {filtered.length === 0 && (
-            <li className="px-4 py-3 text-sm text-stone-500 dark:text-stone-400">No scales match “{query.trim()}”.</li>
-          )}
-          {filtered.map((opt: FlatScaleOption, i: number) => {
-            const prev = filtered[i - 1];
-            const showGroup = i === 0 || (prev != null && opt.groupLabel !== prev.groupLabel);
-            return (
-              <li key={opt.value} className="list-none">
-                {showGroup && (
-                  <div className="bg-stone-50/90 px-3 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wide text-stone-400 dark:bg-gray-800 dark:text-stone-500">
-                    {opt.groupLabel}
-                  </div>
-                )}
-                <button
-                  type="button"
-                  role="option"
-                  aria-selected={value === opt.value}
-                  className={`
-                    flex w-full text-left px-4 py-2 text-sm transition-colors
-                    ${i === highlight ? 'bg-stone-100 text-stone-900 dark:bg-gray-800 dark:text-stone-100' : 'text-stone-800 hover:bg-stone-50 dark:text-stone-200 dark:hover:bg-gray-800/80'}
-                  `}
-                  onMouseEnter={() => setHighlight(i)}
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => commitPick(opt)}
-                >
-                  {opt.label}
-                </button>
+          <div className="border-b border-stone-200 bg-stone-50 p-2 dark:border-stone-600 dark:bg-gray-800/90">
+            <label className="sr-only" htmlFor="scale-search-filter">
+              {inputAriaLabel}
+            </label>
+            <input
+              ref={searchInputRef}
+              id="scale-search-filter"
+              type="search"
+              role="combobox"
+              aria-label={inputAriaLabel}
+              aria-expanded
+              aria-controls={listId}
+              aria-autocomplete="list"
+              autoComplete="off"
+              placeholder="Search by name, family, mode…"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={onSearchKeyDown}
+              className="w-full rounded-lg border border-stone-200 bg-white px-3 py-2 text-sm text-stone-900 placeholder:text-stone-400 shadow-inner focus:border-stone-400 focus:outline-none focus:ring-2 focus:ring-stone-900/10 dark:border-stone-600 dark:bg-gray-950 dark:text-stone-100 dark:placeholder:text-stone-500 dark:focus:border-stone-500 dark:focus:ring-stone-100/15"
+            />
+          </div>
+          <ul
+            id={listId}
+            role="listbox"
+            aria-label="Scale results"
+            className="max-h-72 overflow-auto py-1"
+          >
+            {filtered.length === 0 && (
+              <li className="px-4 py-3 text-sm text-stone-500 dark:text-stone-400">
+                No scales match “{query.trim()}”.
               </li>
-            );
-          })}
-        </ul>
+            )}
+            {filtered.map((opt: FlatScaleOption, i: number) => {
+              const prev = filtered[i - 1];
+              const showGroup = i === 0 || (prev != null && opt.groupLabel !== prev.groupLabel);
+              return (
+                <li key={opt.value} className="list-none">
+                  {showGroup && (
+                    <div className="bg-stone-50/90 px-3 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wide text-stone-400 dark:bg-gray-800 dark:text-stone-500">
+                      {opt.groupLabel}
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={value === opt.value}
+                    className={`
+                      flex w-full items-start gap-2 px-3 py-2.5 text-left transition-colors
+                      ${i === highlight ? 'bg-stone-100 dark:bg-gray-800' : 'hover:bg-stone-50 dark:hover:bg-gray-800/80'}
+                    `}
+                    onMouseEnter={() => setHighlight(i)}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => commitPick(opt)}
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span
+                        className={`block text-sm font-medium ${
+                          i === highlight
+                            ? 'text-stone-900 dark:text-stone-100'
+                            : 'text-stone-800 dark:text-stone-200'
+                        }`}
+                      >
+                        {opt.label}
+                      </span>
+                      <span className="mt-1 block">
+                        <ScaleDegreeChips steps={opt.steps} />
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       )}
     </div>
   );
