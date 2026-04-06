@@ -3,29 +3,31 @@
  * Grid width = 2 * maxSpread; anchor column = maxSpread - 1 (A / lowest string always selected there).
  */
 
-export function shapeGridWidth(maxSpread) {
+export type ShapeWithFrets = { frets: unknown[] };
+
+export function shapeGridWidth(maxSpread: number): number {
   const m = Math.max(0, Number(maxSpread) || 0);
   return Math.max(2, 2 * m);
 }
 
 /** Column index of the fixed low-A (bass) cell. */
-export function shapeGridAnchorCol(maxSpread) {
+export function shapeGridAnchorCol(maxSpread: number): number {
   const m = Math.max(0, Number(maxSpread) || 0);
   return Math.max(0, m - 1);
 }
 
-function fretColOnGrid(fv, fA, anchorCol) {
+function fretColOnGrid(fv: unknown, fA: number, anchorCol: number): number | null {
   if (fv === 'x') return null;
   const delta = typeof fv === 'number' ? fv - fA : 0 - fA;
   return anchorCol + delta;
 }
 
 /** All played A·D·G notes lie within grid columns [0, width). */
-export function chordFitsShapeGridWindow(shape, anchorCol, width) {
+export function chordFitsShapeGridWindow(shape: ShapeWithFrets, anchorCol: number, width: number): boolean {
   const f = shape.frets;
   const fA = f[1];
   if (typeof fA !== 'number' || fA < 0) return false;
-  for (const si of [1, 2, 3]) {
+  for (const si of [1, 2, 3] as const) {
     const fv = f[si];
     if (fv === 'x') return false;
     const col = fretColOnGrid(fv, fA, anchorCol);
@@ -34,11 +36,12 @@ export function chordFitsShapeGridWindow(shape, anchorCol, width) {
   return true;
 }
 
-/**
- * @param {{ frets: unknown[] }} shape - frets[1..3] = A,D,G
- * @param {[number, number|null, number|null]} selectedCols - A at anchor; D/G null = any
- */
-export function shapeMatchesShapeGrid(shape, selectedCols, anchorCol, width) {
+export function shapeMatchesShapeGrid(
+  shape: ShapeWithFrets,
+  selectedCols: [number, number | null, number | null],
+  anchorCol: number,
+  width: number,
+): boolean {
   const dReq = selectedCols[1];
   const gReq = selectedCols[2];
   if (dReq == null && gReq == null) return true;
@@ -49,7 +52,7 @@ export function shapeMatchesShapeGrid(shape, selectedCols, anchorCol, width) {
   const fA = f[1];
   if (typeof fA !== 'number') return false;
 
-  for (const r of [1, 2]) {
+  for (const r of [1, 2] as const) {
     const req = selectedCols[r];
     if (req == null) continue;
     const si = r + 1;

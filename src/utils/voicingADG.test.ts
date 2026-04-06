@@ -6,9 +6,6 @@ import {
   rotateVoicingLeft,
 } from './voicingADG';
 
-/**
- * Goldens use default rules: minFret=1, min span, then lowest anchor a, then smallest octave lifts.
- */
 describe('layoutRootPositionADG', () => {
   it('matches movable root-position triads where anchor is unique', () => {
     const major = layoutRootPositionADG({

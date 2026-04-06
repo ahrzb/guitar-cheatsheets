@@ -5,8 +5,7 @@
 
 import { stepsMatchSet } from '../data/scaleHierarchy';
 
-// Semitones from parent scale root for each degree symbol used in base patterns
-const MINOR_PENT_ST = {
+const MINOR_PENT_ST: Record<string, number> = {
   '1': 0,
   b3: 3,
   '4': 5,
@@ -15,7 +14,7 @@ const MINOR_PENT_ST = {
   b5: 6,
 };
 
-const AEOLIAN_ST = {
+const AEOLIAN_ST: Record<string, number> = {
   '1': 0,
   '2': 2,
   b3: 3,
@@ -25,36 +24,27 @@ const AEOLIAN_ST = {
   b7: 10,
 };
 
-/** Parent minor-pent root PCs; rotation root = which of these is the new mode’s 1. */
 export const PENTATONIC_MODES = [
   { label: 'Minor pentatonic (1 · ♭3 · 4 · 5 · ♭7)', modeRootSt: 0 },
   { label: 'Major pentatonic (1 · 2 · 3 · 5 · 6)', modeRootSt: 3 },
   { label: 'Suspended pent (1 · 2 · 4 · 5 · ♭7)', modeRootSt: 5 },
   { label: 'Blues / Phrygian pent (1 · ♭3 · 4 · ♭6 · ♭7)', modeRootSt: 7 },
   {
-    label:
-      'Ritusen / yo — root on ♭7 (1 · 2 · 4 · 5 · 6)',
+    label: 'Ritusen / yo — root on ♭7 (1 · 2 · 4 · 5 · 6)',
     modeRootSt: 10,
   },
-];
+] as const;
 
-const PENT_REL_TO_NAME = [
-  {
-    0: '1',
-    3: 'b3',
-    5: '4',
-    7: '5',
-    10: 'b7',
-  },
+const PENT_REL_TO_NAME: Record<number, string>[] = [
+  { 0: '1', 3: 'b3', 5: '4', 7: '5', 10: 'b7' },
   { 0: '1', 2: '2', 4: '3', 7: '5', 9: '6' },
   { 0: '1', 2: '2', 5: '4', 7: '5', 10: 'b7' },
   { 0: '1', 3: 'b3', 5: '4', 8: 'b6', 10: 'b7' },
-  /** Root = old ♭7: PCs map to 0, 2, 5, 7, 9 — not 1 · 2 · ♭3 · 4 · 5 (that set isn’t this rotation). */
   { 0: '1', 2: '2', 5: '4', 7: '5', 9: '6' },
 ];
 
-function buildPentRelToName(modeIndex) {
-  return PENT_REL_TO_NAME[modeIndex] ?? PENT_REL_TO_NAME[0];
+function buildPentRelToName(modeIndex: number): Record<number, string> {
+  return PENT_REL_TO_NAME[modeIndex] ?? PENT_REL_TO_NAME[0]!;
 }
 
 export const DIATONIC_MODES = [
@@ -102,22 +92,30 @@ export const DIATONIC_MODES = [
   },
 ];
 
-function buildIntervalToDegree(modeDef) {
-  const m = {};
+type DiatonicModeDef = (typeof DIATONIC_MODES)[number];
+
+function buildIntervalToDegree(modeDef: DiatonicModeDef): Record<number, string> {
+  const m: Record<number, string> = {};
   modeDef.intervals.forEach((iv, i) => {
-    m[iv] = modeDef.degrees[i];
+    const sym = modeDef.degrees[i];
+    if (sym !== undefined) m[iv] = sym;
   });
   return m;
 }
 
-function parseCell(cell) {
+function parseCell(cell: string | null | undefined): { raw: string | null; context: boolean } {
   if (cell == null || cell === '.') return { raw: null, context: false };
-  const context = typeof cell === 'string' && cell.startsWith('[') && cell.endsWith(']');
+  const context = cell.startsWith('[') && cell.endsWith(']');
   const raw = context ? cell.slice(1, -1) : cell;
   return { raw, context };
 }
 
-function relabelOneCell(cell, sourceStMap, modeRootSt, relToName) {
+function relabelOneCell(
+  cell: string,
+  sourceStMap: Record<string, number>,
+  modeRootSt: number,
+  relToName: Record<number, string>,
+): string {
   const { raw } = parseCell(cell);
   if (raw == null) return cell;
   const st = sourceStMap[raw];
@@ -127,11 +125,20 @@ function relabelOneCell(cell, sourceStMap, modeRootSt, relToName) {
   if (!name) {
     return `[${raw}]`;
   }
-  // Parent may mark chromatic/context in the base layout; in this mode it may be in-scale — show as a pattern tone.
   return name;
 }
 
-function relabelPatternList(patterns, sourceStMap, modeRootSt, relToName) {
+export type TwoStringPattern = {
+  name: string;
+  strings: string[][];
+};
+
+function relabelPatternList(
+  patterns: TwoStringPattern[],
+  sourceStMap: Record<string, number>,
+  modeRootSt: number,
+  relToName: Record<number, string>,
+): TwoStringPattern[] {
   return patterns.map((p) => ({
     ...p,
     strings: p.strings.map((row) =>
@@ -140,22 +147,22 @@ function relabelPatternList(patterns, sourceStMap, modeRootSt, relToName) {
   }));
 }
 
-/** @param {{ name: string, strings: string[][] }[]} patterns */
-export function relabelPentatonicPatterns(patterns, modeIndex) {
+export function relabelPentatonicPatterns(patterns: TwoStringPattern[], modeIndex: number): TwoStringPattern[] {
   const meta = PENTATONIC_MODES[modeIndex] ?? PENTATONIC_MODES[0];
   const relToName = buildPentRelToName(modeIndex);
   return relabelPatternList(patterns, MINOR_PENT_ST, meta.modeRootSt, relToName);
 }
 
-/** @param {{ name: string, strings: string[][] }[]} patterns */
-export function relabelDiatonicPatterns(patterns, modeIndex) {
+export function relabelDiatonicPatterns(patterns: TwoStringPattern[], modeIndex: number): TwoStringPattern[] {
   const meta = DIATONIC_MODES[modeIndex] ?? DIATONIC_MODES[0];
   const relToName = buildIntervalToDegree(meta);
   return relabelPatternList(patterns, AEOLIAN_ST, meta.modeRootSt, relToName);
 }
 
-/** Intervals & degree labels for the current pentatonic mode (tonic = degree 1). */
-export function getPentatonicScaleOverview(modeIndex) {
+export function getPentatonicScaleOverview(modeIndex: number): {
+  intervals: number[];
+  intervalToDegree: Record<number, string>;
+} {
   const map = buildPentRelToName(modeIndex);
   const intervals = Object.keys(map)
     .map(Number)
@@ -163,8 +170,10 @@ export function getPentatonicScaleOverview(modeIndex) {
   return { intervals, intervalToDegree: { ...map } };
 }
 
-/** Intervals & degree labels for the current diatonic mode (tonic = degree 1). */
-export function getDiatonicScaleOverview(modeIndex) {
+export function getDiatonicScaleOverview(modeIndex: number): {
+  intervals: number[];
+  intervalToDegree: Record<number, string>;
+} {
   const meta = DIATONIC_MODES[modeIndex] ?? DIATONIC_MODES[0];
   return {
     intervals: [...meta.intervals],
@@ -172,8 +181,7 @@ export function getDiatonicScaleOverview(modeIndex) {
   };
 }
 
-/** Aeolian-based boxes; use with {@link relabelDiatonicPatterns}. */
-export const DIATONIC_TWO_STRING_BASE_PATTERNS = [
+export const DIATONIC_TWO_STRING_BASE_PATTERNS: TwoStringPattern[] = [
   {
     name: 'Box 1',
     strings: [
@@ -225,8 +233,7 @@ export const DIATONIC_TWO_STRING_BASE_PATTERNS = [
   },
 ];
 
-/** Minor-pent–parent boxes; use with {@link relabelPentatonicPatterns}. */
-export const PENTATONIC_TWO_STRING_BASE_PATTERNS = [
+export const PENTATONIC_TWO_STRING_BASE_PATTERNS: TwoStringPattern[] = [
   {
     name: 'Box 1',
     strings: [
@@ -264,16 +271,14 @@ export const PENTATONIC_TWO_STRING_BASE_PATTERNS = [
   },
 ];
 
-/** @returns {number | null} DIATONIC_MODES index if `activeSet` matches that mode. */
-export function matchDiatonicModeIndex(activeSet) {
+export function matchDiatonicModeIndex(activeSet: Set<number>): number | null {
   for (let i = 0; i < DIATONIC_MODES.length; i++) {
-    if (stepsMatchSet(DIATONIC_MODES[i].intervals, activeSet)) return i;
+    if (stepsMatchSet(DIATONIC_MODES[i]!.intervals, activeSet)) return i;
   }
   return null;
 }
 
-/** @returns {number | null} PENTATONIC_MODES index if `activeSet` matches that pentatonic mode. */
-export function matchPentatonicModeIndex(activeSet) {
+export function matchPentatonicModeIndex(activeSet: Set<number>): number | null {
   for (let i = 0; i < PENTATONIC_MODES.length; i++) {
     const { intervals } = getPentatonicScaleOverview(i);
     if (stepsMatchSet(intervals, activeSet)) return i;

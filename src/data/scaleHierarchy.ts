@@ -3,12 +3,27 @@
  * Optional `aliases` improve search (major → Ionian, etc.).
  */
 
-/** @typedef {{ id: string, label: string, steps: number[], aliases?: string[], defaultContext?: number[] }} HierarchyScale */
-/** @typedef {{ id: string, label: string, scales: HierarchyScale[] }} HierarchyBranch */
-/** @typedef {{ id: string, label: string, branches: HierarchyBranch[] }} HierarchyFamily */
+export type HierarchyScale = {
+  id: string;
+  label: string;
+  steps: number[];
+  aliases?: string[];
+  defaultContext?: number[];
+};
 
-/** @type {HierarchyFamily[]} */
-export const SCALE_HIERARCHY = [
+export type HierarchyBranch = {
+  id: string;
+  label: string;
+  scales: HierarchyScale[];
+};
+
+export type HierarchyFamily = {
+  id: string;
+  label: string;
+  branches: HierarchyBranch[];
+};
+
+export const SCALE_HIERARCHY: HierarchyFamily[] = [
   {
     id: 'pentatonic',
     label: 'Pentatonic',
@@ -21,7 +36,6 @@ export const SCALE_HIERARCHY = [
             id: 'minor_pent',
             label: 'Minor pentatonic',
             steps: [0, 3, 5, 7, 10],
-            /** Blue note (♭5) — shown as context, not in the pentatonic set. */
             defaultContext: [6],
             aliases: ['minor pent', 'pent minor'],
           },
@@ -35,7 +49,6 @@ export const SCALE_HIERARCHY = [
             id: 'major_pent',
             label: 'Major pentatonic',
             steps: [0, 2, 4, 7, 9],
-            /** Blue note (♭5) — context tone between 4 and 5. */
             defaultContext: [6],
             aliases: ['major pent', 'pent major'],
           },
@@ -85,12 +98,7 @@ export const SCALE_HIERARCHY = [
             id: 'aeolian',
             label: 'Aeolian (natural minor)',
             steps: [0, 2, 3, 5, 7, 8, 10],
-            aliases: [
-              'natural minor',
-              'minor',
-              'mode vi',
-              'mode 6',
-            ],
+            aliases: ['natural minor', 'minor', 'mode vi', 'mode 6'],
           },
           {
             id: 'locrian',
@@ -300,42 +308,48 @@ export const DEFAULT_PICKER = {
   familyId: 'diatonic',
   branchId: 'church_modes',
   scaleId: 'aeolian',
-};
+} as const;
 
-export function findFamily(familyId) {
-  return SCALE_HIERARCHY.find((f) => f.id === familyId) ?? SCALE_HIERARCHY[0];
+export function findFamily(familyId: string): HierarchyFamily {
+  return SCALE_HIERARCHY.find((f) => f.id === familyId) ?? SCALE_HIERARCHY[0]!;
 }
 
-export function findBranch(familyId, branchId) {
+export function findBranch(familyId: string, branchId: string): HierarchyBranch {
   const fam = findFamily(familyId);
-  return fam.branches.find((b) => b.id === branchId) ?? fam.branches[0];
+  return fam.branches.find((b) => b.id === branchId) ?? fam.branches[0]!;
 }
 
-export function findScale(familyId, branchId, scaleId) {
+export function findScale(familyId: string, branchId: string, scaleId: string): HierarchyScale {
   const br = findBranch(familyId, branchId);
-  return br.scales.find((s) => s.id === scaleId) ?? br.scales[0];
+  return br.scales.find((s) => s.id === scaleId) ?? br.scales[0]!;
 }
 
-/** Active/context degree sets when applying a catalog scale (optional default context tones). */
-export function degreeSetsFromCatalogScale(sc) {
+export function degreeSetsFromCatalogScale(sc: HierarchyScale): {
+  active: Set<number>;
+  context: Set<number>;
+} {
   const active = new Set(sc.steps);
-  const context = new Set();
+  const context = new Set<number>();
   for (const st of sc.defaultContext ?? []) {
     if (st !== 0 && !active.has(st)) context.add(st);
   }
   return { active, context };
 }
 
-export function encodePickerKey(familyId, branchId, scaleId) {
+export function encodePickerKey(familyId: string, branchId: string, scaleId: string): string {
   return `${familyId}|${branchId}|${scaleId}`;
 }
 
-export function parsePickerKey(key) {
-  const [familyId, branchId, scaleId] = key.split('|');
+export function parsePickerKey(key: string): {
+  familyId: string;
+  branchId: string;
+  scaleId: string;
+} {
+  const [familyId = '', branchId = '', scaleId = ''] = key.split('|');
   return { familyId, branchId, scaleId };
 }
 
-export function stepsMatchSet(steps, activeSet) {
+export function stepsMatchSet(steps: number[], activeSet: Set<number>): boolean {
   if (steps.length !== activeSet.size) return false;
   for (const s of steps) {
     if (!activeSet.has(s)) return false;
@@ -343,19 +357,24 @@ export function stepsMatchSet(steps, activeSet) {
   return true;
 }
 
-/** First catalog option whose `steps` equal `activeSet`, or `null` (e.g. custom / modal spelling). */
-export function catalogKeyForActiveSteps(flatOptions, activeSet) {
+export type FlatScaleOption = {
+  value: string;
+  groupLabel: string;
+  label: string;
+  searchText: string;
+  steps: number[];
+};
+
+export function catalogKeyForActiveSteps(
+  flatOptions: FlatScaleOption[],
+  activeSet: Set<number>,
+): string | null {
   const hit = flatOptions.find((o) => stepsMatchSet(o.steps, activeSet));
   return hit?.value ?? null;
 }
 
-/**
- * @typedef {{ value: string, groupLabel: string, label: string, searchText: string, steps: number[] }} FlatScaleOption
- * @returns {FlatScaleOption[]}
- */
-export function getFlatScaleOptions() {
-  /** @type {Map<string, FlatScaleOption>} */
-  const byValue = new Map();
+export function getFlatScaleOptions(): FlatScaleOption[] {
+  const byValue = new Map<string, FlatScaleOption>();
 
   for (const fam of SCALE_HIERARCHY) {
     for (const br of fam.branches) {
@@ -379,12 +398,10 @@ export function getFlatScaleOptions() {
     }
   }
 
-  /** @type {FlatScaleOption[]} */
-  const ordered = [];
-  const used = new Set();
+  const ordered: FlatScaleOption[] = [];
+  const used = new Set<string>();
 
-  /** @param {string} value @param {string} groupLabel */
-  function take(value, groupLabel) {
+  function take(value: string, groupLabel: string) {
     const row = byValue.get(value);
     if (!row) return;
     const extra = groupLabel.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
@@ -399,7 +416,7 @@ export function getFlatScaleOptions() {
   take(encodePickerKey('pentatonic', 'minor', 'minor_pent'), 'Common scales');
   take(encodePickerKey('diatonic', 'church_modes', 'aeolian'), 'Common scales');
 
-  const naturalMinorModeIds = ['ionian', 'dorian', 'phrygian', 'lydian', 'mixolydian', 'locrian'];
+  const naturalMinorModeIds = ['ionian', 'dorian', 'phrygian', 'lydian', 'mixolydian', 'locrian'] as const;
   for (const scaleId of naturalMinorModeIds) {
     take(encodePickerKey('diatonic', 'church_modes', scaleId), 'Modes of natural minor');
   }

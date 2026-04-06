@@ -1,5 +1,5 @@
 /** Semitone offset from local scale degree 1 for validation & pitch naming. */
-export const DEGREE_SEMITONES = {
+export const DEGREE_SEMITONES: Record<string, number> = {
   '1': 0,
   b2: 1,
   '#1': 1,
@@ -20,7 +20,7 @@ export const DEGREE_SEMITONES = {
 };
 
 /** Tailwind-aligned circle backgrounds (TwoStringFretboard). */
-export const DEGREE_COLORS = {
+export const DEGREE_COLORS: Record<string, string> = {
   '1': 'bg-amber-500   text-white',
   b2: 'bg-pink-500    text-white',
   '#1': 'bg-pink-500    text-white',
@@ -41,7 +41,7 @@ export const DEGREE_COLORS = {
 };
 
 /** Solid fills for SVG (matches DEGREE_COLORS). */
-export const DEGREE_HEX = {
+export const DEGREE_HEX: Record<string, string> = {
   '1': '#f59e0b',
   b2: '#ec4899',
   '#1': '#ec4899',

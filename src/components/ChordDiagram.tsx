@@ -54,11 +54,20 @@ const LABEL_ST = {
 
 const CHROMATIC_DEGREE_FROM_TONIC = ['1', 'b2', '2', 'b3', '3', '4', 'b5', '5', 'b6', '6', 'b7', '7'];
 
-/**
- * @param {object|null} hoverMode — when set, empty frets show scale-degree hover hints (key context).
- * @param {number|null | undefined} hoverBassDegreeIdx — index into hoverMode.intervals / degrees for the note on the A string (lowest string in diagram). When set with hoverMode, hover uses key-aware pitch classes; otherwise falls back to chord-root-relative (only valid if root ≈ tonic).
- */
-export default function ChordDiagram({ chord, hoverMode, hoverBassDegreeIdx = null }) {
+/** Chord shape from Triads pages (frets, labels, displayStrings, …). */
+type ChordDiagramProps = {
+  chord: any;
+  /** When set, empty frets show scale-degree hover hints (key context). */
+  hoverMode?: { intervals: number[]; degrees: string[] } | null;
+  /** Index into hoverMode for the note on the A string (lowest string in diagram). */
+  hoverBassDegreeIdx?: number | null;
+};
+
+export default function ChordDiagram({
+  chord,
+  hoverMode,
+  hoverBassDegreeIdx = null,
+}: ChordDiagramProps) {
   const {
     name,
     frets,
