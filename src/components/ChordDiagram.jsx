@@ -56,8 +56,9 @@ const CHROMATIC_DEGREE_FROM_TONIC = ['1', 'b2', '2', 'b3', '3', '4', 'b5', '5', 
 
 /**
  * @param {object|null} hoverMode — when set, empty frets show scale-degree hover hints (key context).
+ * @param {number|null | undefined} hoverBassDegreeIdx — index into hoverMode.intervals / degrees for the note on the A string (lowest string in diagram). When set with hoverMode, hover uses key-aware pitch classes; otherwise falls back to chord-root-relative (only valid if root ≈ tonic).
  */
-export default function ChordDiagram({ chord, hoverMode }) {
+export default function ChordDiagram({ chord, hoverMode, hoverBassDegreeIdx = null }) {
   const {
     name,
     frets,
@@ -120,14 +121,28 @@ export default function ChordDiagram({ chord, hoverMode }) {
   function getHoverPreview(strIdx, fretNum) {
     if (!hoverMode) return null;
     const aLabel = labels[1];
-    const aFret  = frets[1];
-    if (!aLabel || typeof aFret !== 'number' || aFret <= 0) return null;
-    const interval   = (fretNum - aFret) + LABEL_ST[aLabel] + STR_OFFSET_FROM_A[strIdx];
-    const normalized = ((interval % 12) + 12) % 12;
-    const degIdx     = hoverMode.intervals.indexOf(normalized);
+    const aFret = frets[1];
+    if (!aLabel || typeof aFret !== 'number' || aFret < 0) return null;
+    if (LABEL_ST[aLabel] === undefined) return null;
+    if (frets[strIdx] === 'x') return null;
+
+    let notePc;
+    if (
+      hoverBassDegreeIdx != null &&
+      hoverMode.intervals[hoverBassDegreeIdx] !== undefined
+    ) {
+      const aPcInKey = hoverMode.intervals[hoverBassDegreeIdx];
+      notePc = (aPcInKey + (fretNum - aFret) + STR_OFFSET_FROM_A[strIdx] + 120) % 12;
+    } else {
+      const intervalFromChordRoot =
+        (fretNum - aFret) + LABEL_ST[aLabel] + STR_OFFSET_FROM_A[strIdx];
+      notePc = ((intervalFromChordRoot % 12) + 12) % 12;
+    }
+
+    const degIdx = hoverMode.intervals.indexOf(notePc);
     if (degIdx !== -1) return { label: hoverMode.degrees[degIdx], inScale: true };
     return {
-      label: CHROMATIC_DEGREE_FROM_TONIC[normalized],
+      label: CHROMATIC_DEGREE_FROM_TONIC[notePc],
       inScale: false,
     };
   }

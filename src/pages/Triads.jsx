@@ -357,26 +357,48 @@ const CHORD_MODIFICATION_GROUPS = [
 
 const BASIC_TRIAD_NAMES = new Set(['Major', 'Minor', 'Diminished', 'Augmented']);
 
-function defaultModificationsOn() {
+function standardModificationsOn() {
   return Object.fromEntries(
     QUALITIES.map((q) => [q.name, BASIC_TRIAD_NAMES.has(q.name)]),
   );
+}
+
+function defaultModificationsOn() {
+  return standardModificationsOn();
 }
 
 function allModificationsOn() {
   return Object.fromEntries(QUALITIES.map((q) => [q.name, true]));
 }
 
+function allModificationsOff() {
+  return Object.fromEntries(QUALITIES.map((q) => [q.name, false]));
+}
+
+function isRootPositionShape(shape) {
+  return shape.name === 'Root pos.';
+}
+
 /**
  * How many diagrams this quality contributes under current filters (same rules as the main grid;
- * ignores which modifications are toggled on).
+ * ignores which chord-type toggles are on).
  */
 function countModificationCards(
   { name: qualityName, shapes },
-  { modeData, filterDeg, maxSpread, groupByDegree, shapeFilterCols, shapeAnchorCol, shapeGridW },
+  {
+    modeData,
+    filterDeg,
+    maxSpread,
+    groupByDegree,
+    shapeFilterCols,
+    shapeAnchorCol,
+    shapeGridW,
+    showInversions,
+  },
 ) {
   let n = 0;
   for (const shape of shapes) {
+    if (!showInversions && !isRootPositionShape(shape)) continue;
     if (fretSpread(shape) > maxSpread) continue;
     if (!shapeMatchesShapeGrid(shape, shapeFilterCols, shapeAnchorCol, shapeGridW)) continue;
 
@@ -466,6 +488,8 @@ export default function Triads() {
   /** 'quality' = sections by chord type; 'degree' = by scale degree on A (only when a mode is selected) */
   const [groupBy, setGroupBy]     = useState('quality');
   const [modificationsOn, setModificationsOn] = useState(defaultModificationsOn);
+  /** When false, only root-position voicings (hide 1st / 2nd inv.). */
+  const [showInversions, setShowInversions] = useState(true);
   const [modsSectionOpen, setModsSectionOpen] = useState(true);
   const [shapeFilterSectionOpen, setShapeFilterSectionOpen] = useState(false);
 
@@ -497,6 +521,7 @@ export default function Triads() {
       shapeFilterCols: effectiveShapeCols,
       shapeAnchorCol,
       shapeGridW,
+      showInversions,
     };
     return Object.fromEntries(QUALITIES.map((q) => [q.name, countModificationCards(q, ctx)]));
   }, [
@@ -507,6 +532,7 @@ export default function Triads() {
     shapeFilterCols,
     shapeAnchorCol,
     shapeGridW,
+    showInversions,
   ]);
 
   return (
@@ -715,24 +741,54 @@ export default function Triads() {
                 ({modsEnabledCount}/{QUALITIES.length} on)
               </span>
             </button>
-            <div className="flex gap-2 text-[11px] shrink-0">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] shrink-0">
               <button
                 type="button"
-                onClick={() => setModificationsOn(allModificationsOn())}
-                className="text-indigo-600 hover:text-indigo-800 font-medium"
-              >
-                All on
-              </button>
-              <span className="text-gray-300">|</span>
-              <button
-                type="button"
-                onClick={() =>
-                  setModificationsOn(Object.fromEntries(QUALITIES.map((q) => [q.name, false])))
+                role="switch"
+                aria-checked={showInversions}
+                onClick={() => setShowInversions((v) => !v)}
+                title={
+                  showInversions
+                    ? 'Showing root, 1st, and 2nd inversion'
+                    : 'Root position only (hide inversions)'
                 }
-                className="text-gray-500 hover:text-gray-700 font-medium"
+                className={`rounded border px-2 py-1 font-medium transition-colors ${
+                  showInversions
+                    ? 'border-gray-800 bg-gray-800 text-white'
+                    : 'border-gray-300 bg-white text-gray-600 hover:border-gray-500'
+                }`}
               >
-                All off
+                Inversions
               </button>
+              <span className="text-gray-300" aria-hidden>
+                |
+              </span>
+              <span className="flex flex-wrap items-center gap-x-1.5 text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => setModificationsOn(allModificationsOn())}
+                  className="font-medium text-indigo-600 hover:text-indigo-800"
+                >
+                  All on
+                </button>
+                <span className="text-gray-300">|</span>
+                <button
+                  type="button"
+                  onClick={() => setModificationsOn(standardModificationsOn())}
+                  title="Major, Minor, Diminished, Augmented only"
+                  className="font-medium text-indigo-600 hover:text-indigo-800"
+                >
+                  Standard
+                </button>
+                <span className="text-gray-300">|</span>
+                <button
+                  type="button"
+                  onClick={() => setModificationsOn(allModificationsOff())}
+                  className="font-medium text-gray-500 hover:text-gray-700"
+                >
+                  All off
+                </button>
+              </span>
             </div>
           </div>
           {modsSectionOpen && (
@@ -793,6 +849,7 @@ export default function Triads() {
               for (const { name: qualityName, formula, shapes } of QUALITIES) {
                 if (!modificationsOn[qualityName]) continue;
                 for (const shape of shapes) {
+                  if (!showInversions && !isRootPositionShape(shape)) continue;
                   if (fretSpread(shape) > maxSpread) continue;
                   if (
                     !shapeMatchesShapeGrid(shape, effectiveShapeCols, shapeAnchorCol, shapeGridW)
@@ -841,7 +898,11 @@ export default function Triads() {
                             key={`${qn}-${shape.name}-r${rIdx}-a${dIdx}`}
                             className="flex min-w-0 w-full max-w-full flex-col items-stretch sm:w-fit sm:min-w-[17rem]"
                           >
-                            <ChordDiagram chord={chordForDiagram} hoverMode={modeData} />
+                            <ChordDiagram
+                              chord={chordForDiagram}
+                              hoverMode={modeData}
+                              hoverBassDegreeIdx={dIdx}
+                            />
                             <div
                               className="mt-1 pl-1 text-[11px] leading-snug text-gray-600 font-mono"
                               title={`${qn} · ${fq} · ${roman} · ${shape.name} · A string ${bassDeg}`}
@@ -874,16 +935,21 @@ export default function Triads() {
                   shapeAnchorCol,
                   shapeGridW,
                 );
+                const invOk = showInversions || isRootPositionShape(shape);
 
-                if (!modeData) return { shape, label: null, show: spreadOk && shapeOk };
+                if (!modeData) return { shape, label: null, show: spreadOk && shapeOk && invOk };
 
                 const matches = getDiatonicMatches(shape, qualityName, modeData.intervals);
 
                 if (filterDeg !== null) {
                   const hit = matches.find((m) => m.degreeIdx === filterDeg);
-                  return { shape, label: hit?.roman ?? null, show: !!hit && spreadOk && shapeOk };
+                  return {
+                    shape,
+                    label: hit?.roman ?? null,
+                    show: !!hit && spreadOk && shapeOk && invOk,
+                  };
                 }
-                return { shape, label: null, show: spreadOk && shapeOk };
+                return { shape, label: null, show: spreadOk && shapeOk && invOk };
               });
 
               const visible = processed.filter((p) => p.show);
@@ -915,6 +981,7 @@ export default function Triads() {
                             <ChordDiagram
                               chord={chordForDiagram}
                               hoverMode={modeData && filterDeg !== null ? modeData : null}
+                              hoverBassDegreeIdx={filterDeg !== null ? filterDeg : null}
                             />
                           </div>
                           {label && modeData && filterDeg !== null && (

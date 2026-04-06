@@ -67,6 +67,13 @@ function scaleLabelAtCell(mode, degOnA, strIdx, col, anchorCol) {
   return { label: chromaticLabelFromTonic(pc), inScale: false };
 }
 
+/** When no mode is selected: bass at anchor = movable 1; degrees are intervals from that pitch. */
+function movableBassLabelAtCell(strIdx, col, anchorCol) {
+  const delta = col - anchorCol;
+  const pc = (STR_OFFSET_FROM_A[strIdx] + delta + 120) % 12;
+  return { label: chromaticLabelFromTonic(pc), inScale: true };
+}
+
 const displayOrder = ALL_STRINGS_TOP_DOWN.filter((i) => ADG_STRINGS.includes(i));
 // [3, 2, 1] = G, D, A (top → bottom)
 
@@ -97,22 +104,26 @@ export default function ShapeFilterFretboard({
     : selectedCols;
 
   const degOnA = scalePreviewDegreeOnA != null ? scalePreviewDegreeOnA : 0;
-  /** Mode + “Low note (A)” filter: keyed preview / chord-style scale dots */
-  const keyedScale = scaleMode != null && scalePreviewDegreeOnA != null;
-
   const [hoverCell, setHoverCell] = useState(null);
 
   const rhsByStrIdx = useMemo(() => {
-    if (!scaleMode) return null;
     /** @type {Record<number, { label: string, inScale: boolean } | null>} */
     const out = {};
     for (const strIdx of displayOrder) {
       if (strIdx === 1) {
-        out[strIdx] = scaleLabelAtCell(scaleMode, degOnA, strIdx, anchorCol, anchorCol);
+        out[strIdx] = scaleMode
+          ? scaleLabelAtCell(scaleMode, degOnA, strIdx, anchorCol, anchorCol)
+          : movableBassLabelAtCell(strIdx, anchorCol, anchorCol);
         continue;
       }
       const col = strIdx === 2 ? cols[1] : cols[2];
-      out[strIdx] = col == null ? null : scaleLabelAtCell(scaleMode, degOnA, strIdx, col, anchorCol);
+      if (col == null) {
+        out[strIdx] = null;
+        continue;
+      }
+      out[strIdx] = scaleMode
+        ? scaleLabelAtCell(scaleMode, degOnA, strIdx, col, anchorCol)
+        : movableBassLabelAtCell(strIdx, col, anchorCol);
     }
     return out;
   }, [scaleMode, degOnA, cols, anchorCol]);
@@ -136,10 +147,11 @@ export default function ShapeFilterFretboard({
 
   const filterOn = cols[1] != null || cols[2] != null;
 
-  /** @returns {ReturnType<typeof scaleLabelAtCell> | null} */
+  /** @returns {{ label: string, inScale: boolean }} */
   function labelAt(strIdx, col) {
-    if (!scaleMode) return null;
-    return scaleLabelAtCell(scaleMode, degOnA, strIdx, col, anchorCol);
+    return scaleMode
+      ? scaleLabelAtCell(scaleMode, degOnA, strIdx, col, anchorCol)
+      : movableBassLabelAtCell(strIdx, col, anchorCol);
   }
 
   function dotFillClass(entry) {
@@ -187,11 +199,9 @@ export default function ShapeFilterFretboard({
                   const isA = strIdx === 1;
                   const isAnchor = isA && colIdx === anchorCol;
                   const selected = !isA && cols[slot] === colIdx;
-                  const anchorLbl = isAnchor && scaleMode ? labelAt(1, anchorCol) : null;
-                  const selectedLbl =
-                    selected && scaleMode ? labelAt(strIdx, colIdx) : null;
+                  const anchorLbl = isAnchor ? labelAt(1, anchorCol) : null;
+                  const selectedLbl = selected ? labelAt(strIdx, colIdx) : null;
                   const hoverPreview =
-                    keyedScale &&
                     !isA &&
                     !selected &&
                     hoverCell?.strIdx === strIdx &&
@@ -204,32 +214,24 @@ export default function ShapeFilterFretboard({
                       key={strIdx}
                       className={`relative flex h-10 items-center justify-center ${cellW}`}
                       onMouseEnter={() => {
-                        if (keyedScale && !isA) setHoverCell({ strIdx, colIdx });
+                        if (!isA) setHoverCell({ strIdx, colIdx });
                       }}
                       onMouseLeave={() => {
-                        if (keyedScale && !isA) setHoverCell(null);
+                        if (!isA) setHoverCell(null);
                       }}
                     >
                       <div className="absolute inset-x-0 top-1/2 h-[2px] -translate-y-1/2 bg-gray-400" />
                       {isA && !isAnchor && (
                         <div className="relative z-0 h-full w-full bg-amber-50/70" aria-hidden />
                       )}
-                      {isAnchor &&
-                        (keyedScale && anchorLbl ? (
-                          <span
-                            className={`relative z-10 flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-bold ${dotFillClass(anchorLbl)}`}
-                            title="Lowest note (A string) — always on"
-                          >
-                            {anchorLbl.label}
-                          </span>
-                        ) : (
-                          <span
-                            className="relative z-10 flex h-6 w-6 items-center justify-center rounded-full bg-amber-600 text-[10px] font-bold text-white shadow ring-2 ring-amber-300"
-                            title="Lowest note (A string) — always on"
-                          >
-                            ●
-                          </span>
-                        ))}
+                      {isAnchor && anchorLbl && (
+                        <span
+                          className={`relative z-10 flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-bold ${dotFillClass(anchorLbl)}`}
+                          title="Lowest note (A string) — always on"
+                        >
+                          {anchorLbl.label}
+                        </span>
+                      )}
                       {!isA && (
                         <button
                           type="button"
@@ -238,16 +240,13 @@ export default function ShapeFilterFretboard({
                           aria-pressed={selected}
                           aria-label={`${STRING_NAMES[strIdx]} string, relative column ${relLabel(colIdx)}`}
                         >
-                          {selected &&
-                            (keyedScale && selectedLbl ? (
-                              <span
-                                className={`relative z-10 flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-bold ${dotFillClass(selectedLbl)}`}
-                              >
-                                {selectedLbl.label}
-                              </span>
-                            ) : (
-                              <span className="relative z-10 flex h-6 w-6 items-center justify-center rounded-full bg-gray-500 text-[10px] font-bold text-white" />
-                            ))}
+                          {selected && selectedLbl && (
+                            <span
+                              className={`relative z-10 flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-bold ${dotFillClass(selectedLbl)}`}
+                            >
+                              {selectedLbl.label}
+                            </span>
+                          )}
                           {hoverPreview && (
                             <span
                               className={`relative z-10 flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-bold ring-1 ring-inset ring-white/50 ${
@@ -283,7 +282,13 @@ export default function ShapeFilterFretboard({
                 <div key={strIdx} className="flex h-10 w-8 items-center justify-center">
                   <span
                     className={`rounded px-1 font-mono text-[10px] font-bold ${colorClass}`}
-                    title={entry.inScale ? 'In key' : 'Chromatic vs. selected mode'}
+                    title={
+                      entry.inScale
+                        ? scaleMode
+                          ? 'In key'
+                          : 'Interval above bass (movable 1)'
+                        : 'Chromatic vs. selected mode'
+                    }
                   >
                     {entry.label}
                   </span>
