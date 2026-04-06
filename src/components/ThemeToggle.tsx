@@ -1,5 +1,5 @@
-import type { ThemePreference } from '../theme/ThemeProvider';
-import { useTheme } from '../theme/ThemeProvider';
+import type { ThemePreference } from '../theme/themeTypes';
+import { useTheme } from '../theme/useTheme';
 
 const iconClass = 'h-4 w-4 shrink-0';
 

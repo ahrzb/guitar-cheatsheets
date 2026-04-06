@@ -605,11 +605,10 @@ export default function Triads() {
 
   const shapeAnchorCol = shapeGridAnchorCol(maxSpread);
   const shapeGridW = shapeGridWidth(maxSpread);
-  const effectiveShapeCols: ShapeFilterCols = shapeFilterCols ?? [
-    shapeAnchorCol,
-    null,
-    null,
-  ];
+  const effectiveShapeCols = useMemo<ShapeFilterCols>(
+    () => shapeFilterCols ?? [shapeAnchorCol, null, null],
+    [shapeFilterCols, shapeAnchorCol],
+  );
   const shapeFilterActive =
     effectiveShapeCols[1] != null || effectiveShapeCols[2] != null;
 
@@ -647,7 +646,7 @@ export default function Triads() {
     filterDeg,
     maxSpread,
     groupBy,
-    shapeFilterCols,
+    effectiveShapeCols,
     shapeAnchorCol,
     shapeGridW,
     showInversions,

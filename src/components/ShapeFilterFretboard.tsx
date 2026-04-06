@@ -125,14 +125,15 @@ export default function ShapeFilterFretboard({
 }: ShapeFilterFretboardProps) {
   const numCols = shapeGridWidth(maxSpread);
   const anchorCol = shapeGridAnchorCol(maxSpread);
-  const cols: ShapeFilterCols =
-    selectedCols[0] !== anchorCol
+  const cols = useMemo((): ShapeFilterCols => {
+    return selectedCols[0] !== anchorCol
       ? [anchorCol, selectedCols[1] ?? null, selectedCols[2] ?? null]
       : [
           selectedCols[0],
           selectedCols[1] ?? null,
           selectedCols[2] ?? null,
         ];
+  }, [selectedCols, anchorCol]);
 
   const degOnA = scalePreviewDegreeOnA != null ? scalePreviewDegreeOnA : 0;
   const [hoverCell, setHoverCell] = useState<{

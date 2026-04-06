@@ -163,10 +163,6 @@ export default function App() {
           <Route path="/" element={<Navigate to="/scales" replace />} />
           <Route path="/scales" element={<Scales />} />
           <Route path="/triads" element={<Triads />} />
-          <Route path="/pentatonic-scale" element={<Navigate to="/scales" replace />} />
-          <Route path="/minor-pentatonic" element={<Navigate to="/scales" replace />} />
-          <Route path="/diatonic-scale" element={<Navigate to="/scales" replace />} />
-          <Route path="/natural-minor" element={<Navigate to="/scales" replace />} />
         </Routes>
       </main>
     </div>

@@ -1,7 +1,7 @@
 /** Frets per string: muted, open (0), or positive fret number. */
 export type FretValue = number | 'x';
 
-/** Data consumed by `ChordDiagram` (from Triads / voicing layout). */
+/** Data consumed by `ChordDiagram` (Triads page and voicing helpers). */
 export type ChordDiagramChord = {
   name: string;
   frets: FretValue[];

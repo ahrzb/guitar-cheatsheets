@@ -1,14 +1,6 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-  type ReactNode,
-} from 'react';
-
-export type ThemePreference = 'system' | 'light' | 'dark';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { ThemeContext } from './ThemeContext';
+import type { ThemePreference, ThemeContextValue } from './themeTypes';
 
 const STORAGE_KEY = 'guitar-cheatsheets-theme';
 
@@ -21,15 +13,6 @@ function readStoredPreference(): ThemePreference {
   }
   return 'system';
 }
-
-type ThemeContextValue = {
-  preference: ThemePreference;
-  setPreference: (p: ThemePreference) => void;
-  /** Resolved appearance after applying system preference. */
-  resolved: 'light' | 'dark';
-};
-
-const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [preference, setPreferenceState] = useState<ThemePreference>(() =>
@@ -65,16 +48,10 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const value = useMemo(
+  const value = useMemo<ThemeContextValue>(
     () => ({ preference, setPreference, resolved }),
     [preference, setPreference, resolved],
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
-}
-
-export function useTheme(): ThemeContextValue {
-  const ctx = useContext(ThemeContext);
-  if (!ctx) throw new Error('useTheme must be used within ThemeProvider');
-  return ctx;
 }
