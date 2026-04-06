@@ -2,6 +2,20 @@ import { Fragment } from 'react';
 import TwoStringFretboard from './TwoStringFretboard';
 import { warpPattern } from '../utils/warpPattern';
 import { PITCH_CLASS_NAMES } from '../utils/noteLabel';
+import type { TwoStringPattern } from '../utils/scalePatternRelabel';
+
+type TwoStringPatternGridProps = {
+  patterns: TwoStringPattern[];
+  stringInterval?: number;
+  minFret?: number;
+  maxFret?: number;
+  warpMinFret?: number;
+  warpMaxFret?: number;
+  displayRootPitchClass?: number | null | undefined;
+  sectionHeading?: string | null;
+  sectionHeadingId?: string;
+  showTitles?: boolean;
+};
 
 /**
  * Standard (5st) + G–B warped columns, matching the layout on the pentatonic / diatonic mode pages.
@@ -18,9 +32,7 @@ export default function TwoStringPatternGrid({
   sectionHeadingId = 'two-string-patterns-heading',
   /** When false, omit the section h3 and the Box 1… row labels (narrower grid). */
   showTitles = true,
-}) {
-  const warped = patterns.map(warpPattern);
-
+}: TwoStringPatternGridProps) {
   const gridCols = showTitles
     ? '[grid-template-columns:auto_minmax(0,1fr)_minmax(0,1fr)]'
     : '[grid-template-columns:minmax(0,1fr)_minmax(0,1fr)]';
@@ -48,7 +60,12 @@ export default function TwoStringPatternGrid({
             G–B Warp (4st)
           </div>
 
-          {patterns.map((pattern, i) => (
+          {patterns.map((pattern, i) => {
+            const warpedPat = warpPattern({
+              ...pattern,
+              strings: pattern.strings as [string[], string[]],
+            });
+            return (
             <Fragment key={showTitles ? (pattern.name ?? i) : i}>
               {showTitles && (
                 <div className="text-sm font-semibold text-gray-500 self-start pt-3 min-w-0">
@@ -62,22 +79,23 @@ export default function TwoStringPatternGrid({
                   minFret={minFret}
                   maxFret={maxFret}
                   showLegend={false}
-                  displayRootPitchClass={displayRootPitchClass}
+                  displayRootPitchClass={displayRootPitchClass ?? undefined}
                 />
               </div>
               <div className="min-w-0 w-full">
                 <TwoStringFretboard
-                  patterns={[{ ...warped[i], name: '' }]}
+                  patterns={[{ ...warpedPat, name: '' }]}
                   stringInterval={4}
                   minFret={warpMinFret}
                   maxFret={warpMaxFret}
                   showValidation={false}
                   showLegend={false}
-                  displayRootPitchClass={displayRootPitchClass}
+                  displayRootPitchClass={displayRootPitchClass ?? undefined}
                 />
               </div>
             </Fragment>
-          ))}
+            );
+          })}
         </div>
       </div>
 

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { DEGREE_HEX } from '../utils/musicDegrees';
 import { noteNameForDegree } from '../utils/noteLabel';
 import {
@@ -9,7 +10,7 @@ import {
  * Same idea as TwoStringFretboard: a vertical fret line, then a “cell” where the
  * note sits in the middle — not on the wire.
  */
-function buildLayout(maxFret) {
+function buildLayout(maxFret: number) {
   const numStrings = 7;
   const nutX = 44;
   const boardW = 760;
@@ -21,10 +22,10 @@ function buildLayout(maxFret) {
   const pocketW = boardW / numPockets;
 
   /** Center of fret pocket f (0 = open, …, maxFret). */
-  const cellCenterX = (fret) => nutX + (fret + 0.5) * pocketW;
+  const cellCenterX = (fret: number) => nutX + (fret + 0.5) * pocketW;
 
   /** Pocket boundary i = 1..maxFret (wire between pocket i−1 and i). */
-  const wireX = (i) => nutX + i * pocketW;
+  const wireX = (i: number) => nutX + i * pocketW;
 
   return {
     nutX,
@@ -51,15 +52,25 @@ function buildLayout(maxFret) {
 const CONTEXT_DOT_FILL = '#64748b';
 const CONTEXT_DOT_STROKE = '#475569';
 
+type SevenStringScaleFretboardProps = {
+  tonicPitchClass: number;
+  intervals: number[];
+  intervalToDegree: Record<number, string>;
+  contextIntervals?: number[];
+  contextIntervalToDegree?: Record<number, string>;
+  showNoteNames?: boolean;
+  maxFret?: number;
+};
+
 export default function SevenStringScaleFretboard({
   tonicPitchClass,
   intervals,
   intervalToDegree,
   contextIntervals = [],
-  contextIntervalToDegree = {},
+  contextIntervalToDegree = {} as Record<number, string>,
   showNoteNames = false,
   maxFret = 12,
-}) {
+}: SevenStringScaleFretboardProps) {
   const layout = buildLayout(maxFret);
   const {
     nutX,
@@ -74,22 +85,23 @@ export default function SevenStringScaleFretboard({
   const contextSet = new Set(
     (contextIntervals ?? []).filter((st) => !intervalSet.has(st)),
   );
-  const bottomY = ys[ys.length - 1] + 28;
+  const yLast = ys[ys.length - 1] ?? 0;
+  const bottomY = yLast + 28;
   const vbW = nutX + boardW + 56;
   const vbH = bottomY + 36;
-  const yTop = ys[0] - 4;
-  const yBot = ys[numStrings - 1] + 4;
+  const yTop = (ys[0] ?? 0) - 4;
+  const yBot = (ys[numStrings - 1] ?? 0) + 4;
   const rightEdgeX = nutX + boardW;
 
-  const degreeOrNote = (degreeSym) => {
+  const degreeOrNote = (degreeSym: string) => {
     if (!showNoteNames) return degreeSym;
     return noteNameForDegree(tonicPitchClass, degreeSym) ?? degreeSym;
   };
 
-  const contextDots = [];
-  const scaleDots = [];
+  const contextDots: ReactNode[] = [];
+  const scaleDots: ReactNode[] = [];
   for (let s = 0; s < numStrings; s++) {
-    const openPc = SEVEN_STRING_OPEN_PC_HIGH_TO_LOW[s];
+    const openPc = SEVEN_STRING_OPEN_PC_HIGH_TO_LOW[s]!;
     for (let fret = 0; fret <= mf; fret++) {
       const pc = (openPc + fret) % 12;
       const rel = (pc - tonicPitchClass + 12) % 12;
@@ -231,7 +243,7 @@ export default function SevenStringScaleFretboard({
             <text
               key={`lbl-${s}`}
               x={nutX - 10}
-              y={ys[s]}
+              y={ys[s]!}
               textAnchor="end"
               dominantBaseline="central"
               fill="#78716c"

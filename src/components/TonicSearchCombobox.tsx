@@ -1,22 +1,32 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { ROOT_NOTE_OPTIONS } from '../utils/noteLabel';
 
-function normalizeQuery(s) {
+function normalizeQuery(s: string) {
   return s.trim().toLowerCase();
 }
 
-function optionMatches(option, queryRaw) {
+type TonicOption = { value: number; label: string; searchText: string };
+
+function optionMatches(option: TonicOption, queryRaw: string) {
   const q = normalizeQuery(queryRaw);
   if (!q) return true;
   const words = q.split(/\s+/).filter(Boolean);
   return words.every((w) => option.searchText.includes(w));
 }
 
-const NOTE_OPTIONS = ROOT_NOTE_OPTIONS.map(({ value, label }) => ({
+const NOTE_OPTIONS: TonicOption[] = ROOT_NOTE_OPTIONS.map(({ value, label }) => ({
   value,
   label,
   searchText: label.toLowerCase(),
 }));
+
+type TonicSearchComboboxProps = {
+  value: number;
+  onPick: (pc: number) => void;
+  containerClassName?: string;
+  inputAriaLabel?: string;
+  compact?: boolean;
+};
 
 /** Searchable tonic picker — same input/list pattern as `ScaleSearchCombobox`. */
 export default function TonicSearchCombobox({
@@ -25,12 +35,12 @@ export default function TonicSearchCombobox({
   containerClassName = 'relative w-full max-w-[7rem]',
   inputAriaLabel = 'Search or choose tonic (root)',
   compact = true,
-}) {
+}: TonicSearchComboboxProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [highlight, setHighlight] = useState(0);
-  const containerRef = useRef(null);
-  const inputRef = useRef(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   const selectedOption = useMemo(
     () => NOTE_OPTIONS.find((o) => o.value === value),
@@ -50,8 +60,9 @@ export default function TonicSearchCombobox({
 
   useEffect(() => {
     if (!open) return undefined;
-    const onDoc = (e) => {
-      if (containerRef.current && !containerRef.current.contains(e.target)) {
+    const onDoc = (e: MouseEvent) => {
+      const t = e.target;
+      if (containerRef.current && t instanceof Node && !containerRef.current.contains(t)) {
         setOpen(false);
         setQuery('');
       }
@@ -61,7 +72,7 @@ export default function TonicSearchCombobox({
   }, [open]);
 
   const commitPick = useCallback(
-    (opt) => {
+    (opt: TonicOption) => {
       onPick(opt.value);
       setOpen(false);
       setQuery('');
@@ -70,7 +81,7 @@ export default function TonicSearchCombobox({
     [onPick],
   );
 
-  const onKeyDown = (e) => {
+  const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (!open && (e.key === 'ArrowDown' || e.key === 'Enter')) {
       setOpen(true);
       setQuery('');
@@ -95,8 +106,9 @@ export default function TonicSearchCombobox({
       e.preventDefault();
       return;
     }
-    if (e.key === 'Enter' && filtered[highlight]) {
-      commitPick(filtered[highlight]);
+    const picked = filtered[highlight];
+    if (e.key === 'Enter' && picked) {
+      commitPick(picked);
       e.preventDefault();
     }
   };
@@ -164,7 +176,7 @@ export default function TonicSearchCombobox({
           {filtered.length === 0 && (
             <li className={`${emptyPad} text-stone-500`}>No notes match “{query.trim()}”.</li>
           )}
-          {filtered.map((opt, i) => (
+          {filtered.map((opt: TonicOption, i: number) => (
             <li key={opt.value} className="list-none">
               <button
                 type="button"

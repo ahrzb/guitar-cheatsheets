@@ -9,9 +9,8 @@
     "isolatedModules": true,
     "noEmit": true,
     "jsx": "react-jsx",
-    "strict": false,
-    "noImplicitAny": false,
-    "noUncheckedIndexedAccess": false
+    "strict": true,
+    "noUncheckedIndexedAccess": true
   },
   "include": ["src", "vite.config.ts"]
 }

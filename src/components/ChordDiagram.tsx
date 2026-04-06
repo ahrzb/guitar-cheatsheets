@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { ChordDiagramChord, HoverMode } from '../types/chordDiagram';
 // ChordDiagram — horizontal chord chart styled to match TwoStringFretboard
 // Strings as rows (high e → low E), frets as columns.
 //
@@ -52,13 +53,33 @@ const LABEL_ST = {
   'b5':6, '5':7, '#5':8, 'b6':8, '6':9, 'b7':10, '7':11,
 };
 
-const CHROMATIC_DEGREE_FROM_TONIC = ['1', 'b2', '2', 'b3', '3', '4', 'b5', '5', 'b6', '6', 'b7', '7'];
+const CHROMATIC_DEGREE_FROM_TONIC = [
+  '1',
+  'b2',
+  '2',
+  'b3',
+  '3',
+  '4',
+  'b5',
+  '5',
+  'b6',
+  'b7',
+  '7',
+] as const;
+
+type LabelKey = keyof typeof LABEL_ST;
+type DegreeColorKey = keyof typeof DEGREE_COLORS;
+
+function semitonesForLabel(lbl: string | null | undefined): number | undefined {
+  if (lbl == null || !(lbl in LABEL_ST)) return undefined;
+  return LABEL_ST[lbl as LabelKey];
+}
 
 /** Chord shape from Triads pages (frets, labels, displayStrings, …). */
 type ChordDiagramProps = {
-  chord: any;
+  chord: ChordDiagramChord;
   /** When set, empty frets show scale-degree hover hints (key context). */
-  hoverMode?: { intervals: number[]; degrees: string[] } | null;
+  hoverMode?: HoverMode | null;
   /** Index into hoverMode for the note on the A string (lowest string in diagram). */
   hoverBassDegreeIdx?: number | null;
 };
@@ -83,7 +104,9 @@ export default function ChordDiagram({
 
   const chordLabels = labels;
 
-  const frettedPositions = frets.filter(f => typeof f === 'number' && f > 0);
+  const frettedPositions = frets.filter(
+    (f): f is number => typeof f === 'number' && f > 0,
+  );
   const maxFret = frettedPositions.length > 0 ? Math.max(...frettedPositions) : baseFret + 3;
   const minFret = frettedPositions.length > 0 ? Math.min(...frettedPositions) : baseFret;
 
@@ -97,14 +120,14 @@ export default function ChordDiagram({
   if (centered) {
     // Anchor: A string (index 1). Its fret = col 0. Left of it = negative, right = positive.
     const anchorFret = typeof frets[1] === 'number' && frets[1] > 0 ? frets[1] : 1;
-    const relCols = frettedPositions.map(f => f - anchorFret);
+    const relCols = frettedPositions.map((f) => f - anchorFret);
     const minRelCol = frettedPositions.length > 0 ? Math.min(...relCols, 0) : -3;
     const maxRelCol = frettedPositions.length > 0 ? Math.max(...relCols, 0) : 0;
     numCols = numFretsProp ?? Math.max(4, maxRelCol - minRelCol + 1);
     // Pad on the left (toward nut) when numCols > natural range
     const startRelCol = Math.min(minRelCol, maxRelCol - numCols + 1);
-    colFret  = (i) => anchorFret + startRelCol + i;
-    colLabel = (i) => {
+    colFret = (i: number) => anchorFret + startRelCol + i;
+    colLabel = (i: number) => {
       const r = startRelCol + i;
       if (r === 0) return '0';
       return r > 0 ? `+${r}` : `${r}`;
@@ -116,44 +139,60 @@ export default function ChordDiagram({
     numCols = numFretsProp ?? Math.max(4, relativeFrets
       ? maxFret - minFret + 1
       : maxFret - baseFret + 1);
-    colFret  = (i) => relativeFrets ? effectiveBase - i : effectiveBase + i;
-    colLabel = (i) => relativeFrets ? `${i}` : `${baseFret + i}`;
+    colFret = (i: number) => (relativeFrets ? effectiveBase - i : effectiveBase + i);
+    colLabel = (i: number) => (relativeFrets ? `${i}` : `${baseFret + i}`);
     showNut  = !relativeFrets && baseFret === 1;
   }
 
   // Scale cell width down for wide diagrams so they fit a 3-column grid
   const cellW = numCols >= 5 ? 'w-8' : 'w-10';
 
-  const [hoverCell, setHoverCell] = useState(null);
+  const [hoverCell, setHoverCell] = useState<{
+    strIdx: number;
+    fretNum: number;
+  } | null>(null);
 
-  /** @returns {{ label: string, inScale: boolean } | null} */
-  function getHoverPreview(strIdx, fretNum) {
+  function getHoverPreview(
+    strIdx: number,
+    fretNum: number,
+  ): { label: string; inScale: boolean } | null {
     if (!hoverMode) return null;
     const aLabel = labels[1];
     const aFret = frets[1];
-    if (!aLabel || typeof aFret !== 'number' || aFret < 0) return null;
-    if (LABEL_ST[aLabel] === undefined) return null;
+    const aSt = semitonesForLabel(aLabel);
+    if (aSt === undefined || typeof aFret !== 'number' || aFret < 0) return null;
     if (frets[strIdx] === 'x') return null;
 
-    let notePc;
+    const strOff = STR_OFFSET_FROM_A[strIdx];
+    if (strOff === undefined) return null;
+
+    let notePc: number;
     if (
       hoverBassDegreeIdx != null &&
       hoverMode.intervals[hoverBassDegreeIdx] !== undefined
     ) {
-      const aPcInKey = hoverMode.intervals[hoverBassDegreeIdx];
-      notePc = (aPcInKey + (fretNum - aFret) + STR_OFFSET_FROM_A[strIdx] + 120) % 12;
+      const aPcInKey = hoverMode.intervals[hoverBassDegreeIdx]!;
+      notePc = (aPcInKey + (fretNum - aFret) + strOff + 120) % 12;
     } else {
-      const intervalFromChordRoot =
-        (fretNum - aFret) + LABEL_ST[aLabel] + STR_OFFSET_FROM_A[strIdx];
+      const intervalFromChordRoot = fretNum - aFret + aSt + strOff;
       notePc = ((intervalFromChordRoot % 12) + 12) % 12;
     }
 
     const degIdx = hoverMode.intervals.indexOf(notePc);
-    if (degIdx !== -1) return { label: hoverMode.degrees[degIdx], inScale: true };
+    if (degIdx !== -1) {
+      const d = hoverMode.degrees[degIdx];
+      if (d === undefined) return null;
+      return { label: d, inScale: true };
+    }
     return {
-      label: CHROMATIC_DEGREE_FROM_TONIC[notePc],
+      label: CHROMATIC_DEGREE_FROM_TONIC[notePc] ?? '1',
       inScale: false,
     };
+  }
+
+  function dotClassForLabel(lbl: string, diatonic: boolean): string {
+    if (!diatonic) return 'bg-gray-500 text-white';
+    return DEGREE_COLORS[lbl as DegreeColorKey] ?? 'bg-gray-500 text-white';
   }
 
   return (
@@ -205,7 +244,7 @@ export default function ChordDiagram({
                       (scaleDotInScale == null || dotInScaleFlag === true);
                     const dotFillClass = hasDot
                       ? dotHasScaleText && isDiatonicForDot
-                        ? (DEGREE_COLORS[scaleOnDot] ?? 'bg-gray-500 text-white')
+                        ? dotClassForLabel(String(scaleOnDot), true)
                         : 'bg-gray-500 text-white'
                       : '';
                     const dotText = dotHasScaleText ? String(scaleOnDot) : '';
@@ -233,7 +272,7 @@ export default function ChordDiagram({
                           <span
                             className={`relative z-10 flex items-center justify-center w-6 h-6 rounded-full text-[10px] font-bold ring-1 ring-inset ring-white/50 ${
                               hoverPreview.inScale
-                                ? `opacity-45 ${DEGREE_COLORS[hoverPreview.label] ?? 'bg-gray-400 text-white'}`
+                                ? `opacity-45 ${dotClassForLabel(hoverPreview.label, true)}`
                                 : 'opacity-50 bg-gray-500 text-gray-100'
                             }`}
                           >
@@ -255,7 +294,7 @@ export default function ChordDiagram({
             {displayOrder.map((strIdx) => {
               const chLabel = chordLabels[strIdx] ?? null;
               const colorClass = chLabel
-                ? (DEGREE_COLORS[chLabel] ?? 'bg-gray-200 text-gray-600')
+                ? (DEGREE_COLORS[chLabel as DegreeColorKey] ?? 'bg-gray-200 text-gray-600')
                 : '';
               return (
                 <div key={strIdx} className="w-8 h-10 flex items-center justify-center">

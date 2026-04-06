@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import ChordDiagram from '../components/ChordDiagram';
-import ShapeFilterFretboard from '../components/ShapeFilterFretboard';
+import ShapeFilterFretboard, { type ShapeFilterCols } from '../components/ShapeFilterFretboard';
+import type { ChordDiagramChord, HoverMode } from '../types/chordDiagram';
 import {
   shapeGridAnchorCol,
   shapeGridWidth,
   shapeMatchesShapeGrid,
 } from '../utils/shapeFilterADG';
+import type { LayoutVoicingResult, Tone } from '../utils/voicingADG';
 import {
   layoutRootPositionADG,
   layoutVoicingADG,
@@ -72,16 +74,48 @@ const SCALE_TYPES = {
   },
 };
 
+type ModeKey = keyof typeof MODES;
+type ScaleTypeKey = keyof typeof SCALE_TYPES;
+type ModeData = HoverMode;
+
+export type AdgTriadShape = ChordDiagramChord & {
+  displayStrings: readonly number[];
+  centered: boolean;
+};
+
+type QualityEntry = {
+  name: string;
+  formula: string;
+  shapes: AdgTriadShape[];
+};
+
+type TriadGridItem = {
+  shape: AdgTriadShape;
+  qualityName: string;
+  formula: string;
+  roman: string;
+  degreeIdx: number;
+  rootIdx: number;
+};
+
 // Semitone intervals above chord root for each degree label
 const LABEL_ST = {
   '1':0, 'b2':1, '2':2, '#2':3, 'b3':3, '3':4, '4':5,
   'b5':6, '5':7, '#5':8, 'b6':8, '6':9, 'b7':10, '7':11,
 };
 
-const ROMAN = ['I','II','III','IV','V','VI','VII'];
+type LabelDegreeKey = keyof typeof LABEL_ST;
 
-function makeRoman(degIdx, quality) {
-  const r = ROMAN[degIdx];
+function semitonesForDegreeLabel(lbl: string | null | undefined): number | undefined {
+  if (lbl == null || !(lbl in LABEL_ST)) return undefined;
+  return LABEL_ST[lbl as LabelDegreeKey];
+}
+
+const ROMAN = ['I','II','III','IV','V','VI','VII'] as const;
+
+function makeRoman(degIdx: number, quality: string): string {
+  const r = ROMAN[((degIdx % 7) + 7) % 7];
+  if (r === undefined) return '?';
   switch (quality) {
     case 'Major':       return r;
     case 'Minor':       return r.toLowerCase();
@@ -98,14 +132,16 @@ function makeRoman(degIdx, quality) {
 }
 
 /** Diatonic triad on this scale step → harmonic-analysis Roman (i, ii°, III, …). */
-function diatonicTriadRoman(modeIntervals, rootIdx) {
+function diatonicTriadRoman(modeIntervals: number[], rootIdx: number): string {
   const r = ((rootIdx % 7) + 7) % 7;
   const p0 = modeIntervals[r];
   const p1 = modeIntervals[(r + 2) % 7];
   const p2 = modeIntervals[(r + 4) % 7];
+  if (p0 === undefined || p1 === undefined || p2 === undefined) return '';
   const third = (p1 - p0 + 12) % 12;
   const fifth = (p2 - p0 + 12) % 12;
   const num = ROMAN[r];
+  if (num === undefined) return '';
   if (third === 3 && fifth === 7) return num.toLowerCase();
   if (third === 4 && fifth === 7) return num;
   if (third === 3 && fifth === 6) return `${num.toLowerCase()}°`;
@@ -114,7 +150,7 @@ function diatonicTriadRoman(modeIntervals, rootIdx) {
 }
 
 /** Movable A·D·G shape from voicing layout (drops engine debug fields). */
-function adgShape(name, layout) {
+function adgShape(name: string, layout: LayoutVoicingResult): AdgTriadShape {
   return {
     name,
     frets: layout.frets,
@@ -127,8 +163,15 @@ function adgShape(name, layout) {
 const defaultLayoutOpts = {};
 
 /** Root + 1st + 2nd inversion (close voicing rotation on A·D·G). */
-function adgThreePositionsSorted(intervals, labels, layoutOpts = defaultLayoutOpts) {
-  const rootTones = rootPositionTones(intervals, labels);
+function adgThreePositionsSorted(
+  intervals: number[],
+  labels: string[],
+  layoutOpts: object = defaultLayoutOpts,
+) {
+  const rootTones = rootPositionTones(
+    intervals as [number, number, number],
+    labels as [string, string, string],
+  );
   const inv1 = rotateVoicingLeft(rootTones);
   const inv2 = rotateVoicingLeft(inv1);
   return [
@@ -139,27 +182,38 @@ function adgThreePositionsSorted(intervals, labels, layoutOpts = defaultLayoutOp
 }
 
 /** Same for arbitrary string-order root tones (e.g. 1–5–2) with root on A (first tone = 0). */
-function adgThreePositionsStringOrder(tonesRoot, layoutOpts = defaultLayoutOpts) {
-  if (tonesRoot[0].semitones !== 0) {
+function adgThreePositionsStringOrder(tonesRoot: Tone[], layoutOpts: object = defaultLayoutOpts) {
+  const root = tonesRoot[0];
+  if (root === undefined || root.semitones !== 0) {
     throw new Error('adgThreePositionsStringOrder: root tone on A must be semitone 0');
   }
-  const inv1 = rotateVoicingLeft(tonesRoot);
+  const tones = tonesRoot as [Tone, Tone, Tone];
+  const inv1 = rotateVoicingLeft(tones);
   const inv2 = rotateVoicingLeft(inv1);
   return [
-    adgShape('Root pos.', layoutRootPositionADG({ tones: tonesRoot, ...layoutOpts })),
+    adgShape('Root pos.', layoutRootPositionADG({ tones, ...layoutOpts })),
     adgShape('1st inv.', layoutVoicingADG({ tones: inv1, ...layoutOpts })),
     adgShape('2nd inv.', layoutVoicingADG({ tones: inv2, ...layoutOpts })),
   ];
 }
 
 // Returns diatonic placements: degreeIdx = scale degree on A string; rootIdx = chord root's scale degree (Roman class).
-function getDiatonicMatches(shape, qualityName, modeIntervals) {
-  const aInt  = LABEL_ST[shape.labels[1]];          // A string's interval above chord root
-  const notes = [1, 2, 3].map(i => LABEL_ST[shape.labels[i]]); // all chord intervals above root
+function getDiatonicMatches(
+  shape: AdgTriadShape,
+  qualityName: string,
+  modeIntervals: number[],
+): { degreeIdx: number; rootIdx: number; roman: string }[] {
+  const labels = shape.labels ?? [];
+  const aInt = semitonesForDegreeLabel(labels[1]);
+  if (aInt === undefined) return [];
+  const noteInts = [1, 2, 3].map((i) => semitonesForDegreeLabel(labels[i]));
+  if (noteInts.some((n) => n === undefined)) return [];
+  const notes = noteInts as number[];
 
-  const matches = [];
+  const matches: { degreeIdx: number; rootIdx: number; roman: string }[] = [];
   for (let di = 0; di < 7; di++) {
-    const aPitch   = modeIntervals[di];
+    const aPitch = modeIntervals[di];
+    if (aPitch === undefined) continue;
     const rootPitch = (aPitch - aInt + 12) % 12;
 
     const rootIdx = modeIntervals.indexOf(rootPitch);
@@ -167,10 +221,11 @@ function getDiatonicMatches(shape, qualityName, modeIntervals) {
 
     if (!notes.every(ci => modeIntervals.includes((rootPitch + ci) % 12))) continue;
 
+    const roman = makeRoman(rootIdx, qualityName);
     matches.push({
       degreeIdx: di,
       rootIdx,
-      roman: makeRoman(rootIdx, qualityName),
+      roman,
     });
   }
   return matches;
@@ -179,24 +234,24 @@ function getDiatonicMatches(shape, qualityName, modeIntervals) {
 /** Pitch class from tonic → default spelling when not in the mode (parallel naming). */
 const CHROMATIC_DEGREE_FROM_TONIC = ['1', 'b2', '2', 'b3', '3', '4', 'b5', '5', 'b6', '6', 'b7', '7'];
 
-function chromaticLabelFromTonic(pc) {
-  return CHROMATIC_DEGREE_FROM_TONIC[((pc % 12) + 12) % 12];
+function chromaticLabelFromTonic(pc: number): string {
+  return CHROMATIC_DEGREE_FROM_TONIC[((pc % 12) + 12) % 12] ?? '1';
 }
 
 /** Fret span: highest − lowest among played strings (numeric frets only; open string = 0). */
-function fretSpread(shape) {
-  const nums = shape.frets.filter((f) => typeof f === 'number');
+function fretSpread(shape: Pick<AdgTriadShape, 'frets'>) {
+  const nums = shape.frets.filter((f): f is number => typeof f === 'number');
   if (nums.length === 0) return 0;
   return Math.max(...nums) - Math.min(...nums);
 }
 
 /** `1 · 3 · 5` → `1·3·5` */
-function compactFormula(formula) {
+function compactFormula(formula: string) {
   return formula.replace(/\s*·\s*/g, '·');
 }
 
 /** Root pos. → R, 1st inv. → 1st, … */
-function shortVoicing(shapeName) {
+function shortVoicing(shapeName: string) {
   switch (shapeName) {
     case 'Root pos.':
       return 'R';
@@ -211,21 +266,27 @@ function shortVoicing(shapeName) {
 
 // Key-aware scale degrees per string (dots). Requires mode + which scale degree is on A.
 // Non-diatonic tones still get a label; ChordDiagram grays them out via scaleDotInScale.
-function toScaleLabels(shape, modeData, filterDeg) {
+function toScaleLabels(shape: AdgTriadShape, modeData: ModeData | null, filterDeg: number | null) {
   if (!modeData || filterDeg === null) return null;
-  const aInt = LABEL_ST[shape.labels[1]];
+  const chordLabels = shape.labels ?? [];
+  const aInt = semitonesForDegreeLabel(chordLabels[1]);
   if (aInt === undefined) return null;
   const aPitch = modeData.intervals[filterDeg];
+  if (aPitch === undefined) return null;
   const rootPitch = (aPitch - aInt + 12) % 12;
-  const labels = [...shape.labels];
+  const labels = [...chordLabels];
   /** @type {(boolean|null)[]} */ const inScale = Array(6).fill(null);
-  for (const si of [1, 2, 3]) {
-    const lbl = shape.labels[si];
+  for (const si of [1, 2, 3] as const) {
+    const lbl = chordLabels[si];
     if (!lbl) continue;
-    const notePitch = (rootPitch + LABEL_ST[lbl]) % 12;
+    const st = semitonesForDegreeLabel(lbl);
+    if (st === undefined) continue;
+    const notePitch = (rootPitch + st) % 12;
     const degIdx = modeData.intervals.indexOf(notePitch);
     const diatonic = degIdx !== -1;
-    labels[si] = diatonic ? modeData.degrees[degIdx] : chromaticLabelFromTonic(notePitch);
+    labels[si] = diatonic
+      ? (modeData.degrees[degIdx] ?? chromaticLabelFromTonic(notePitch))
+      : chromaticLabelFromTonic(notePitch);
     inScale[si] = diatonic;
   }
   return { scaleDotLabels: labels, scaleDotInScale: inScale };
@@ -233,7 +294,7 @@ function toScaleLabels(shape, modeData, filterDeg) {
 
 // ── Chord data ─────────────────────────────────────────────────────────────────
 
-const QUALITIES = [
+const QUALITIES: QualityEntry[] = [
   {
     name: 'Major',
     formula: '1 · 3 · 5',
@@ -375,16 +436,27 @@ function allModificationsOff() {
   return Object.fromEntries(QUALITIES.map((q) => [q.name, false]));
 }
 
-function isRootPositionShape(shape) {
+function isRootPositionShape(shape: AdgTriadShape) {
   return shape.name === 'Root pos.';
 }
+
+type CountModificationCtx = {
+  modeData: ModeData | null;
+  filterDeg: number | null;
+  maxSpread: number;
+  groupByDegree: boolean;
+  shapeFilterCols: ShapeFilterCols;
+  shapeAnchorCol: number;
+  shapeGridW: number;
+  showInversions: boolean;
+};
 
 /**
  * How many diagrams this quality contributes under current filters (same rules as the main grid;
  * ignores which chord-type toggles are on).
  */
 function countModificationCards(
-  { name: qualityName, shapes },
+  { name: qualityName, shapes }: QualityEntry,
   {
     modeData,
     filterDeg,
@@ -394,7 +466,7 @@ function countModificationCards(
     shapeAnchorCol,
     shapeGridW,
     showInversions,
-  },
+  }: CountModificationCtx,
 ) {
   let n = 0;
   for (const shape of shapes) {
@@ -416,31 +488,39 @@ function countModificationCards(
       continue;
     }
 
-    const matches = getDiatonicMatches(shape, qualityName, modeData.intervals);
-    for (const m of matches) {
-      if (filterDeg !== null && m.degreeIdx !== filterDeg) continue;
-      n += 1;
+    if (modeData) {
+      const matches = getDiatonicMatches(shape, qualityName, modeData.intervals);
+      for (const m of matches) {
+        if (filterDeg !== null && m.degreeIdx !== filterDeg) continue;
+        n += 1;
+      }
     }
   }
   return n;
 }
 
 /** For each built-in mode: distinct scale degrees on A (low note) where this voicing is diatonic. */
-function diatonicContextsForShape(shape, qualityName) {
-  const rows = [];
-  for (const modeName of Object.keys(MODES)) {
+function diatonicContextsForShape(shape: AdgTriadShape, qualityName: string) {
+  const rows: { modeName: string; lowLabels: string[] }[] = [];
+  for (const modeName of Object.keys(MODES) as ModeKey[]) {
     const md = MODES[modeName];
     const matches = getDiatonicMatches(shape, qualityName, md.intervals);
     if (matches.length === 0) continue;
     const lowIx = [...new Set(matches.map((m) => m.degreeIdx))].sort((a, b) => a - b);
-    const lowLabels = lowIx.map((i) => md.degrees[i]);
+    const lowLabels = lowIx.map((i) => md.degrees[i]).filter((x): x is string => x !== undefined);
     rows.push({ modeName, lowLabels });
   }
   return rows;
 }
 
 /** Hover word at end of summary line: modes + low-A scale degrees in a tooltip. */
-function NoScaleScalesHover({ shape, qualityName }) {
+function NoScaleScalesHover({
+  shape,
+  qualityName,
+}: {
+  shape: AdgTriadShape;
+  qualityName: string;
+}) {
   const rows = diatonicContextsForShape(shape, qualityName);
   return (
     <span className="group/scales relative inline-block align-baseline">
@@ -479,15 +559,17 @@ function NoScaleScalesHover({ shape, qualityName }) {
 // ── Component ──────────────────────────────────────────────────────────────────
 
 export default function Triads() {
-  const [scaleTypeId, setScaleTypeId] = useState('diatonic');
-  const [modeName, setModeName] = useState('Natural Minor');
-  const [filterDeg, setFilterDeg] = useState(null); // 0-6 index into mode degrees
+  const [scaleTypeId, setScaleTypeId] = useState<ScaleTypeKey | null>('diatonic');
+  const [modeName, setModeName] = useState<ModeKey | ''>('Natural Minor');
+  const [filterDeg, setFilterDeg] = useState<number | null>(null); // 0-6 index into mode degrees
   const [maxSpread, setMaxSpread] = useState(6);
   /** [A col, D col | null, G col | null]; null state → derive from anchor */
-  const [shapeFilterCols, setShapeFilterCols] = useState(null);
+  const [shapeFilterCols, setShapeFilterCols] = useState<ShapeFilterCols | null>(null);
   /** 'quality' = sections by chord type; 'degree' = by scale degree on A (only when a mode is selected) */
   const [groupBy, setGroupBy]     = useState('quality');
-  const [modificationsOn, setModificationsOn] = useState(defaultModificationsOn);
+  const [modificationsOn, setModificationsOn] = useState<Record<string, boolean>>(() =>
+    defaultModificationsOn(),
+  );
   /** When false, only root-position voicings (hide 1st / 2nd inv.). */
   const [showInversions, setShowInversions] = useState(true);
   const [modsSectionOpen, setModsSectionOpen] = useState(true);
@@ -495,7 +577,11 @@ export default function Triads() {
 
   const shapeAnchorCol = shapeGridAnchorCol(maxSpread);
   const shapeGridW = shapeGridWidth(maxSpread);
-  const effectiveShapeCols = shapeFilterCols ?? [shapeAnchorCol, null, null];
+  const effectiveShapeCols: ShapeFilterCols = shapeFilterCols ?? [
+    shapeAnchorCol,
+    null,
+    null,
+  ];
   const shapeFilterActive =
     effectiveShapeCols[1] != null || effectiveShapeCols[2] != null;
 
@@ -503,8 +589,8 @@ export default function Triads() {
     setShapeFilterCols(null);
   }, [maxSpread]);
 
-  const modeData =
-    scaleTypeId && modeName && MODES[modeName] ? MODES[modeName] : null;
+  const modeData: ModeData | null =
+    scaleTypeId != null && modeName !== '' && modeName in MODES ? MODES[modeName as ModeKey] : null;
 
   const modsEnabledCount = useMemo(
     () => QUALITIES.reduce((n, q) => n + (modificationsOn[q.name] ? 1 : 0), 0),
@@ -563,9 +649,13 @@ export default function Triads() {
                 setGroupBy('quality');
                 return;
               }
-              setScaleTypeId(v);
-              const keys = SCALE_TYPES[v].modeKeys;
-              setModeName((prev) => (keys.includes(prev) ? prev : keys[0]));
+              const st = v as ScaleTypeKey;
+              setScaleTypeId(st);
+              const keys = SCALE_TYPES[st].modeKeys;
+              const first = keys[0];
+              setModeName((prev) =>
+                keys.includes(prev) ? prev : first != null ? (first as ModeKey) : '',
+              );
               setFilterDeg(null);
             }}
             className="text-sm border border-gray-300 rounded px-2 py-1 bg-white text-gray-700 min-w-[12rem]"
@@ -585,12 +675,12 @@ export default function Triads() {
             <select
               value={modeName}
               onChange={(e) => {
-                setModeName(e.target.value);
+                setModeName(e.target.value as ModeKey);
                 setFilterDeg(null);
               }}
               className="text-sm border border-gray-300 rounded px-2 py-1 bg-white text-gray-700 min-w-[11rem]"
             >
-              {SCALE_TYPES[scaleTypeId].modeKeys.map((key) => (
+              {(SCALE_TYPES[scaleTypeId].modeKeys as ModeKey[]).map((key) => (
                 <option key={key} value={key}>
                   {key}
                 </option>
@@ -844,8 +934,7 @@ export default function Triads() {
       <div className="space-y-10">
         {modeData && groupBy === 'degree'
           ? (() => {
-              /** @type {{ shape: object, qualityName: string, formula: string, roman: string, degreeIdx: number, rootIdx: number }[][]} */
-              const buckets = Array.from({ length: 7 }, () => []);
+              const buckets: TriadGridItem[][] = Array.from({ length: 7 }, () => []);
               for (const { name: qualityName, formula, shapes } of QUALITIES) {
                 if (!modificationsOn[qualityName]) continue;
                 for (const shape of shapes) {
@@ -859,7 +948,9 @@ export default function Triads() {
                   const matches = getDiatonicMatches(shape, qualityName, modeData.intervals);
                   for (const m of matches) {
                     if (filterDeg !== null && m.degreeIdx !== filterDeg) continue;
-                    buckets[m.rootIdx].push({
+                    const row = buckets[m.rootIdx];
+                    if (!row) continue;
+                    row.push({
                       shape,
                       qualityName,
                       formula,
@@ -872,7 +963,7 @@ export default function Triads() {
               }
               return buckets.map((items, rootIdx) => {
                 if (items.length === 0) return null;
-                const rootDegSym = modeData.degrees[rootIdx];
+                const rootDegSym = modeData.degrees[rootIdx] ?? '';
                 const sectionRoman = diatonicTriadRoman(modeData.intervals, rootIdx);
                 return (
                   <div key={`root-${rootIdx}`}>
@@ -892,7 +983,7 @@ export default function Triads() {
                         const chordForDiagram = scaled
                           ? { ...shape, scaleDotLabels: scaled.scaleDotLabels, scaleDotInScale: scaled.scaleDotInScale }
                           : { ...shape, scaleDotLabels: null, scaleDotInScale: null };
-                        const bassDeg = modeData.degrees[dIdx];
+                        const bassDeg = modeData.degrees[dIdx] ?? '';
                         return (
                           <div
                             key={`${qn}-${shape.name}-r${rIdx}-a${dIdx}`}

@@ -1,15 +1,29 @@
+type LabelKind = 'degrees' | 'notes';
+
+type FretboardLabelModeToggleProps = {
+  value: LabelKind;
+  onChange: (v: LabelKind) => void;
+  className?: string;
+  variant?: 'default' | 'minimal';
+};
+
 /**
  * Segmented control: show scale degrees vs pitch names on fretboards.
  * @param {'default' | 'minimal'} variant
  */
-export default function FretboardLabelModeToggle({ value, onChange, className = '', variant = 'default' }) {
+export default function FretboardLabelModeToggle({
+  value,
+  onChange,
+  className = '',
+  variant = 'default',
+}: FretboardLabelModeToggleProps) {
   const isMinimal = variant === 'minimal';
 
   const shell = isMinimal
     ? `inline-flex shrink-0 rounded-md border border-stone-200/80 bg-stone-50/80 p-0.5 ${className}`
     : `flex w-full max-w-md rounded-xl border border-stone-200/90 bg-stone-100 p-1 shadow-[inset_0_1px_2px_rgba(0,0,0,0.06)] ${className}`;
 
-  const btn = (active) =>
+  const btn = (active: boolean) =>
     isMinimal
       ? `
           rounded px-2 py-1 text-[11px] font-medium tabular-nums transition-colors

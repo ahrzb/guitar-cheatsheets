@@ -50,35 +50,61 @@ const CHROMATIC_DEGREE_FROM_TONIC = [
   '7',
 ];
 
-function chromaticLabelFromTonic(pc) {
-  return CHROMATIC_DEGREE_FROM_TONIC[((pc % 12) + 12) % 12];
+type ScaleMode = { intervals: number[]; degrees: string[] };
+export type ShapeFilterCols = [number, number | null, number | null];
+
+type ShapeFilterFretboardProps = {
+  maxSpread: number;
+  selectedCols: ShapeFilterCols;
+  onChange: (cols: ShapeFilterCols) => void;
+  scaleMode?: ScaleMode | null;
+  scalePreviewDegreeOnA?: number | null;
+};
+
+const DEGREE_BG = DEGREE_COLORS as Record<string, string>;
+
+function chromaticLabelFromTonic(pc: number): string {
+  return CHROMATIC_DEGREE_FROM_TONIC[((pc % 12) + 12) % 12] ?? '1';
 }
 
 /**
  * Pitch class at string strIdx and grid column col, given scale degree `degOnA` on A at anchor.
- * @param {{ intervals: number[], degrees: string[]}} mode
  */
-function scaleLabelAtCell(mode, degOnA, strIdx, col, anchorCol) {
+function scaleLabelAtCell(
+  mode: ScaleMode,
+  degOnA: number,
+  strIdx: number,
+  col: number,
+  anchorCol: number,
+): { label: string; inScale: boolean } {
   const aPc = mode.intervals[degOnA];
+  if (aPc === undefined) return { label: '?', inScale: false };
+  const strOff = STR_OFFSET_FROM_A[strIdx];
+  if (strOff === undefined) return { label: '?', inScale: false };
   const delta = col - anchorCol;
-  const pc = (aPc + STR_OFFSET_FROM_A[strIdx] + delta + 120) % 12;
+  const pc = (aPc + strOff + delta + 120) % 12;
   const ix = mode.intervals.indexOf(pc);
-  if (ix !== -1) return { label: mode.degrees[ix], inScale: true };
+  if (ix !== -1) {
+    const deg = mode.degrees[ix];
+    if (deg === undefined) return { label: chromaticLabelFromTonic(pc), inScale: false };
+    return { label: deg, inScale: true };
+  }
   return { label: chromaticLabelFromTonic(pc), inScale: false };
 }
 
 /** When no mode is selected: bass at anchor = movable 1; degrees are intervals from that pitch. */
-function movableBassLabelAtCell(strIdx, col, anchorCol) {
+function movableBassLabelAtCell(strIdx: number, col: number, anchorCol: number) {
+  const strOff = STR_OFFSET_FROM_A[strIdx];
+  if (strOff === undefined) return { label: '?', inScale: true };
   const delta = col - anchorCol;
-  const pc = (STR_OFFSET_FROM_A[strIdx] + delta + 120) % 12;
+  const pc = (strOff + delta + 120) % 12;
   return { label: chromaticLabelFromTonic(pc), inScale: true };
 }
 
 const displayOrder = ALL_STRINGS_TOP_DOWN.filter((i) => ADG_STRINGS.includes(i));
 // [3, 2, 1] = G, D, A (top → bottom)
 
-/** @param {number} strIdx ChordDiagram string index (1=A, 2=D, 3=G) */
-function slotForString(strIdx) {
+function slotForString(strIdx: number): 0 | 1 | 2 {
   if (strIdx === 1) return 0;
   if (strIdx === 2) return 1;
   if (strIdx === 3) return 2;
@@ -96,19 +122,26 @@ export default function ShapeFilterFretboard({
   onChange,
   scaleMode = null,
   scalePreviewDegreeOnA = null,
-}) {
+}: ShapeFilterFretboardProps) {
   const numCols = shapeGridWidth(maxSpread);
   const anchorCol = shapeGridAnchorCol(maxSpread);
-  const cols = selectedCols[0] !== anchorCol
-    ? [anchorCol, selectedCols[1], selectedCols[2]]
-    : selectedCols;
+  const cols: ShapeFilterCols =
+    selectedCols[0] !== anchorCol
+      ? [anchorCol, selectedCols[1] ?? null, selectedCols[2] ?? null]
+      : [
+          selectedCols[0],
+          selectedCols[1] ?? null,
+          selectedCols[2] ?? null,
+        ];
 
   const degOnA = scalePreviewDegreeOnA != null ? scalePreviewDegreeOnA : 0;
-  const [hoverCell, setHoverCell] = useState(null);
+  const [hoverCell, setHoverCell] = useState<{
+    strIdx: number;
+    colIdx: number;
+  } | null>(null);
 
-  const rhsByStrIdx = useMemo(() => {
-    /** @type {Record<number, { label: string, inScale: boolean } | null>} */
-    const out = {};
+  const rhsByStrIdx = useMemo((): Record<number, { label: string; inScale: boolean } | null> => {
+    const out: Record<number, { label: string; inScale: boolean } | null> = {};
     for (const strIdx of displayOrder) {
       if (strIdx === 1) {
         out[strIdx] = scaleMode
@@ -130,33 +163,37 @@ export default function ShapeFilterFretboard({
 
   const cellW = numCols >= 5 ? 'w-8' : 'w-10';
 
-  function relLabel(colIdx) {
+  function relLabel(colIdx: number) {
     const r = colIdx - anchorCol;
     if (r === 0) return '0';
     return r > 0 ? `+${r}` : `${r}`;
   }
 
-  function toggleAtString(strIdx, colIdx) {
+  function toggleAtString(strIdx: number, colIdx: number) {
     if (strIdx === 1) return;
     const slot = slotForString(strIdx);
-    const next = [anchorCol, cols[1], cols[2]];
-    if (next[slot] === colIdx) next[slot] = null;
-    else next[slot] = colIdx;
+    const next: ShapeFilterCols = [anchorCol, cols[1], cols[2]];
+    if (slot === 1) {
+      if (next[1] === colIdx) next[1] = null;
+      else next[1] = colIdx;
+    } else if (slot === 2) {
+      if (next[2] === colIdx) next[2] = null;
+      else next[2] = colIdx;
+    }
     onChange(next);
   }
 
   const filterOn = cols[1] != null || cols[2] != null;
 
-  /** @returns {{ label: string, inScale: boolean }} */
-  function labelAt(strIdx, col) {
+  function labelAt(strIdx: number, col: number) {
     return scaleMode
       ? scaleLabelAtCell(scaleMode, degOnA, strIdx, col, anchorCol)
       : movableBassLabelAtCell(strIdx, col, anchorCol);
   }
 
-  function dotFillClass(entry) {
+  function dotFillClass(entry: { label: string; inScale: boolean }) {
     return entry.inScale
-      ? DEGREE_COLORS[entry.label] ?? 'bg-gray-500 text-white'
+      ? DEGREE_BG[entry.label] ?? 'bg-gray-500 text-white'
       : 'bg-gray-500 text-white';
   }
 
@@ -166,7 +203,7 @@ export default function ShapeFilterFretboard({
         <div className="mb-2 flex justify-end">
           <button
             type="button"
-            onClick={() => onChange([anchorCol, null, null])}
+            onClick={() => onChange([anchorCol, null, null] as ShapeFilterCols)}
             className="text-[11px] font-medium text-indigo-600 hover:text-indigo-800"
           >
             Clear D / G
@@ -251,7 +288,7 @@ export default function ShapeFilterFretboard({
                             <span
                               className={`relative z-10 flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-bold ring-1 ring-inset ring-white/50 ${
                                 hoverPreview.inScale
-                                  ? `opacity-45 ${DEGREE_COLORS[hoverPreview.label] ?? 'bg-gray-400 text-white'}`
+                                  ? `opacity-45 ${DEGREE_BG[hoverPreview.label] ?? 'bg-gray-400 text-white'}`
                                   : 'opacity-50 bg-gray-500 text-gray-100'
                               }`}
                             >
@@ -276,7 +313,7 @@ export default function ShapeFilterFretboard({
                 return <div key={strIdx} className="flex h-10 w-8 items-center justify-center" />;
               }
               const colorClass = entry.inScale
-                ? DEGREE_COLORS[entry.label] ?? 'bg-gray-200 text-gray-600'
+                ? DEGREE_BG[entry.label] ?? 'bg-gray-200 text-gray-600'
                 : 'bg-gray-500 text-gray-100';
               return (
                 <div key={strIdx} className="flex h-10 w-8 items-center justify-center">

@@ -18,9 +18,10 @@ export function warpPattern<T extends WarpablePattern>(pattern: T) {
   const { strings, showWarp: _w, minFret: _min, maxFret: _max, ...rest } = pattern;
 
   const zeroIndex = strings[0].findIndex((_, i) =>
-    [0, 1].every(
-      (si) => !(strings[si][i]?.startsWith('[') && strings[si][i]?.endsWith(']')),
-    ),
+    [0, 1].every((si) => {
+      const cell = strings[si]?.[i];
+      return !(cell?.startsWith('[') && cell?.endsWith(']'));
+    }),
   );
 
   const fretMap: Record<number, [string, string]> = {};

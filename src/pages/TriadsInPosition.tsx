@@ -1,4 +1,5 @@
 import ChordDiagram from '../components/ChordDiagram';
+import type { FretValue } from '../types/chordDiagram';
 
 // Diatonic triads reachable from each scale degree on the A string.
 // Natural minor: i ii° III iv v VI VII
@@ -13,13 +14,13 @@ const GROUPS = [
   {
     aStringDegree: '1',
     chords: [
-      { name: 'i',               frets: ['x', 5, 3, 2, 'x', 'x'], labels: [null, '1', 'b3', '5',  null, null], displayStrings: S, centered: C },
-      { name: 'VI (A=3rd)',      frets: ['x', 5, 3, 3, 'x', 'x'], labels: [null, '1', 'b3', 'b6', null, null], displayStrings: S, centered: C },
-      { name: 'iv (A=5th)',      frets: ['x', 5, 5, 3, 'x', 'x'], labels: [null, '1', '4',  'b6', null, null], displayStrings: S, centered: C },
-      { name: 'i sus2',          frets: ['x', 5, 2, 2, 'x', 'x'], labels: [null, '1', '2',  '5',  null, null], displayStrings: S, centered: C },
-      { name: 'iv sus2 (A=5th)', frets: ['x', 5, 5, 2, 'x', 'x'], labels: [null, '1', '4',  '5',  null, null], displayStrings: S, centered: C },
-      { name: 'iv sus4 (A=5th)', frets: ['x', 5, 5, 5, 'x', 'x'], labels: [null, '1', '4',  'b7', null, null], displayStrings: S, centered: C },
-      { name: 'VI aug (A=3rd)',  frets: ['x', 5, 4, 3, 'x', 'x'], labels: [null, '1', '3',  'b6', null, null], displayStrings: S, centered: C },
+      { name: 'i',               frets: ['x', 5, 3, 2, 'x', 'x'] as FretValue[], labels: [null, '1', 'b3', '5',  null, null], displayStrings: S, centered: C },
+      { name: 'VI (A=3rd)',      frets: ['x', 5, 3, 3, 'x', 'x'] as FretValue[], labels: [null, '1', 'b3', 'b6', null, null], displayStrings: S, centered: C },
+      { name: 'iv (A=5th)',      frets: ['x', 5, 5, 3, 'x', 'x'] as FretValue[], labels: [null, '1', '4',  'b6', null, null], displayStrings: S, centered: C },
+      { name: 'i sus2',          frets: ['x', 5, 2, 2, 'x', 'x'] as FretValue[], labels: [null, '1', '2',  '5',  null, null], displayStrings: S, centered: C },
+      { name: 'iv sus2 (A=5th)', frets: ['x', 5, 5, 2, 'x', 'x'] as FretValue[], labels: [null, '1', '4',  '5',  null, null], displayStrings: S, centered: C },
+      { name: 'iv sus4 (A=5th)', frets: ['x', 5, 5, 5, 'x', 'x'] as FretValue[], labels: [null, '1', '4',  'b7', null, null], displayStrings: S, centered: C },
+      { name: 'VI aug (A=3rd)',  frets: ['x', 5, 4, 3, 'x', 'x'] as FretValue[], labels: [null, '1', '3',  'b6', null, null], displayStrings: S, centered: C },
     ],
   },
 ];

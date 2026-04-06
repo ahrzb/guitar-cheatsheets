@@ -1,7 +1,19 @@
 import { PITCH_CLASS_NAMES } from '../utils/noteLabel';
 
+type ChromaticSlot = { st: number; label: string; hint: string };
+
+type ScaleAndDegreePickerProps = {
+  chromaticSlots: ChromaticSlot[];
+  activeSteps: Set<number>;
+  contextSteps: Set<number>;
+  onCycleStep?: (st: number) => void;
+  onRotateMode?: (dir: 1 | -1) => void;
+  parseError?: string | null;
+  tonicPitchClass?: number;
+};
+
 /** Filled triangles (SVG) — Unicode ◀▶ can pick a colored emoji font on Windows. */
-function ModeNavTriangle({ dir }) {
+function ModeNavTriangle({ dir }: { dir: 'left' | 'right' }) {
   return (
     <svg className="h-2.5 w-2.5 shrink-0" viewBox="0 0 10 10" aria-hidden>
       {dir === 'left' ? (
@@ -22,7 +34,7 @@ export default function ScaleAndDegreePicker({
   onRotateMode,
   parseError,
   tonicPitchClass = 0,
-}) {
+}: ScaleAndDegreePickerProps) {
   const modeRotateCount = [...activeSteps].filter((st) => st > 0).length;
   const canRotateMode = modeRotateCount >= 1 && onRotateMode;
   return (
@@ -50,7 +62,7 @@ export default function ScaleAndDegreePicker({
           >
             <ModeNavTriangle dir="left" />
           </button>
-          {chromaticSlots.map(({ st, label, hint }) => {
+          {chromaticSlots.map(({ st, label, hint }: ChromaticSlot) => {
             const inScale = activeSteps.has(st);
             const context = contextSteps?.has(st) ?? false;
             const locked = st === 0;

@@ -41,7 +41,11 @@ const CHROMATIC_SLOTS = [
 
 const FLAT_SCALE_OPTIONS = getFlatScaleOptions();
 
-function buildOverview(activeSet) {
+function buildOverview(
+  activeSet: Set<number>,
+):
+  | { ok: false; error: string }
+  | { ok: true; intervals: number[]; intervalToDegree: Record<number, string> } {
   const intervals = [...activeSet].sort((a, b) => a - b);
   if (intervals.length < 2) {
     return {
@@ -53,7 +57,7 @@ function buildOverview(activeSet) {
     return { ok: false, error: 'The root (1) must stay on.' };
   }
 
-  const intervalToDegree = {};
+  const intervalToDegree: Record<number, string> = {};
   for (const st of intervals) {
     const slot = CHROMATIC_SLOTS.find((s) => s.st === st);
     intervalToDegree[st] = slot?.label ?? '?';
@@ -68,7 +72,7 @@ export default function Scales() {
   );
   const activeSteps = degreeSets.active;
   const contextSteps = degreeSets.context;
-  const [labelKind, setLabelKind] = useState('degrees');
+  const [labelKind, setLabelKind] = useState<'degrees' | 'notes'>('degrees');
   const [tonicPitchClass, setTonicPitchClass] = useState(9);
 
   const parsed = useMemo(() => buildOverview(activeSteps), [activeSteps]);
@@ -79,7 +83,7 @@ export default function Scales() {
   );
 
   const contextIntervalToDegree = useMemo(() => {
-    const m = {};
+    const m: Record<number, string> = {};
     for (const st of contextOnlyIntervals) {
       const slot = CHROMATIC_SLOTS.find((s) => s.st === st);
       m[st] = slot?.label ?? '?';
@@ -118,7 +122,7 @@ export default function Scales() {
     return null;
   }, [activeSteps]);
 
-  const cycleStep = (st) => {
+  const cycleStep = (st: number) => {
     if (st === 0) return;
     setDegreeSets((prev) => {
       const a = new Set(prev.active);
@@ -138,15 +142,15 @@ export default function Scales() {
     });
   };
 
-  const onScalePick = (value) => {
+  const onScalePick = (value: string) => {
     if (value === '__custom__') return;
     const { familyId, branchId, scaleId } = parsePickerKey(value);
     const sc = findScale(familyId, branchId, scaleId);
     setDegreeSets(degreeSetsFromCatalogScale(sc));
   };
 
-  const onRotateMode = (dir) => {
-    let tonicDelta = null;
+  const onRotateMode = (dir: 1 | -1) => {
+    let tonicDelta: number | null = null;
     setDegreeSets((d) => {
       const r = rotateScaleMode(d.active, dir);
       if (!r) return d;
@@ -157,7 +161,8 @@ export default function Scales() {
       };
     });
     if (tonicDelta !== null) {
-      setTonicPitchClass((t) => (t + tonicDelta + 144) % 12);
+      const d = tonicDelta;
+      setTonicPitchClass((t) => (t + d + 144) % 12);
     }
   };
 
@@ -221,7 +226,7 @@ export default function Scales() {
             maxFret={twoStringSection.maxFret}
             warpMinFret={twoStringSection.warpMinFret}
             warpMaxFret={twoStringSection.warpMaxFret}
-            displayRootPitchClass={labelKind === 'notes' ? tonicPitchClass : null}
+            displayRootPitchClass={labelKind === 'notes' ? tonicPitchClass : undefined}
           />
         </section>
       )}

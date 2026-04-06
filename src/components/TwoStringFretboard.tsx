@@ -15,26 +15,34 @@
 
 import { DEGREE_COLORS, DEGREE_SEMITONES } from '../utils/musicDegrees';
 import { noteNameForDegree } from '../utils/noteLabel';
+import type { WarpablePattern } from '../utils/warpPattern';
+
+type TwoStringPattern = Omit<WarpablePattern, 'strings'> & { strings: string[][]; name?: string };
 
 // ---------------------------------------------------------------------------
 // Music theory helpers
 // ---------------------------------------------------------------------------
 
-function parseDegree(cell) {
-  if (!cell || cell === '.') return null;
+function parseDegree(cell: string | undefined) {
+  if (cell == null || cell === '.' || cell === '') return null;
   const isContext = cell.startsWith('[') && cell.endsWith(']');
   const degree = isContext ? cell.slice(1, -1) : cell;
   return { degree, isContext };
 }
 
-function validate(strings, stringInterval) {
-  const errors = [];
-  const len = strings[0].length;
+type ValidationError = { fret: number; message: string };
+
+function validate(strings: string[][], stringInterval: number): ValidationError[] {
+  const errors: ValidationError[] = [];
+  const row0 = strings[0];
+  const row1 = strings[1];
+  if (!row0 || !row1) return errors;
+  const len = row0.length;
   const expected = ((stringInterval % 12) + 12) % 12;
 
   for (let i = 0; i < len; i++) {
-    const n0 = parseDegree(strings[0][i]);
-    const n1 = parseDegree(strings[1][i]);
+    const n0 = parseDegree(row0[i] ?? '.');
+    const n1 = parseDegree(row1[i] ?? '.');
     if (!n0 || !n1) continue;
 
     const s0 = DEGREE_SEMITONES[n0.degree];
@@ -65,13 +73,18 @@ function validate(strings, stringInterval) {
 // Sub-components
 // ---------------------------------------------------------------------------
 
-function NoteCell({ cell, displayRootPitchClass = null }) {
+type NoteCellProps = {
+  cell: string;
+  displayRootPitchClass?: number | null;
+};
+
+function NoteCell({ cell, displayRootPitchClass = null }: NoteCellProps) {
   const parsed = parseDegree(cell);
 
   let inner = null;
   if (parsed) {
     const { degree, isContext } = parsed;
-    const colorClass = DEGREE_COLORS[degree] ?? 'bg-gray-400 text-white';
+    const colorClass = DEGREE_COLORS[degree as keyof typeof DEGREE_COLORS] ?? 'bg-gray-400 text-white';
     const note =
       displayRootPitchClass != null ? noteNameForDegree(displayRootPitchClass, degree) : null;
     const mainLabel = note ?? degree;
@@ -115,6 +128,17 @@ function FretDivider() {
 // Main component
 // ---------------------------------------------------------------------------
 
+type TwoStringFretboardProps = {
+  patterns: TwoStringPattern[];
+  stringInterval?: number;
+  showValidation?: boolean;
+  showLegend?: boolean;
+  minFret?: number | null;
+  maxFret?: number | null;
+  /** When set (0–11), cells show pitch names for that tonic; otherwise scale degrees. */
+  displayRootPitchClass?: number | null;
+};
+
 /**
  * TwoStringFretboard
  *
@@ -131,38 +155,49 @@ export default function TwoStringFretboard({
   maxFret = null,
   /** When set (0–11), cells show pitch names for that tonic; otherwise scale degrees. */
   displayRootPitchClass = null,
-}) {
+}: TwoStringFretboardProps) {
   return (
     <div className="w-full min-w-0 space-y-10">
-      {patterns.map((pattern, pi) => {
-        const { name, strings, showWarp = false,
+      {patterns.map((pattern: TwoStringPattern, pi: number) => {
+        const { name, strings: strRaw, showWarp = false,
           minFret: patMinFret = minFret,
           maxFret: patMaxFret = maxFret,
         } = pattern;
+        const strings = strRaw;
+        const row0 = strings[0];
+        const row1 = strings[1];
+        if (!row0 || !row1) return null;
+
         const errors = showValidation ? validate(strings, stringInterval) : [];
 
         // Zero-anchor: first column with at least one real note and no context notes
-        const zeroIndex = strings[0].findIndex((_, i) =>
-          [0, 1].some(si => strings[si][i] && strings[si][i] !== '.') &&
-          [0, 1].every(si => !(strings[si][i]?.startsWith('[') && strings[si][i]?.endsWith(']')))
+        const zeroIndex = row0.findIndex((_, i) =>
+          [0, 1].some((si) => {
+            const c = strings[si]?.[i];
+            return c && c !== '.';
+          }) &&
+          [0, 1].every((si) => {
+            const c = strings[si]?.[i];
+            return !(c?.startsWith('[') && c?.endsWith(']'));
+          }),
         );
 
         // Build a map from absolute fret number → pattern column index
         // Pattern column fi has absolute fret = fi - zeroIndex
-        const patternByFret = {};
-        strings[0].forEach((_, fi) => {
+        const patternByFret: Record<number, number> = {};
+        row0.forEach((_: string, fi: number) => {
           patternByFret[fi - zeroIndex] = fi;
         });
 
         // Visible fret range
         const patternMin = -zeroIndex;
-        const patternMax = strings[0].length - 1 - zeroIndex;
+        const patternMax = row0.length - 1 - zeroIndex;
         const visMin = patMinFret !== null ? patMinFret : patternMin;
         const visMax = patMaxFret !== null ? patMaxFret : patternMax;
         const visRange = Array.from({ length: visMax - visMin + 1 }, (_, i) => visMin + i);
 
 
-        const fretLabel = (fret) => {
+        const fretLabel = (fret: number) => {
           if (fret === 0) return '0';
           return fret > 0 ? `+${fret}` : `${fret}`;
         };
@@ -194,12 +229,12 @@ export default function TwoStringFretboard({
                       <FretDivider />
                       <div className="flex min-w-0 flex-1 flex-col">
                         <NoteCell
-                          cell={fi !== undefined ? strings[0][fi] : '.'}
+                          cell={fi !== undefined ? (row0[fi] ?? '.') : '.'}
                           displayRootPitchClass={displayRootPitchClass}
                         />
                         <div className={`h-[2px] ${showWarp ? 'bg-red-500' : 'bg-gray-400'}`} />
                         <NoteCell
-                          cell={fi !== undefined ? strings[1][fi] : '.'}
+                          cell={fi !== undefined ? (row1[fi] ?? '.') : '.'}
                           displayRootPitchClass={displayRootPitchClass}
                         />
                       </div>

@@ -147,14 +147,22 @@ function relabelPatternList(
   }));
 }
 
+function pentatonicModeMeta(modeIndex: number): (typeof PENTATONIC_MODES)[number] {
+  return PENTATONIC_MODES[modeIndex] ?? PENTATONIC_MODES[0]!;
+}
+
+function diatonicModeMeta(modeIndex: number): DiatonicModeDef {
+  return DIATONIC_MODES[modeIndex] ?? DIATONIC_MODES[0]!;
+}
+
 export function relabelPentatonicPatterns(patterns: TwoStringPattern[], modeIndex: number): TwoStringPattern[] {
-  const meta = PENTATONIC_MODES[modeIndex] ?? PENTATONIC_MODES[0];
+  const meta = pentatonicModeMeta(modeIndex);
   const relToName = buildPentRelToName(modeIndex);
   return relabelPatternList(patterns, MINOR_PENT_ST, meta.modeRootSt, relToName);
 }
 
 export function relabelDiatonicPatterns(patterns: TwoStringPattern[], modeIndex: number): TwoStringPattern[] {
-  const meta = DIATONIC_MODES[modeIndex] ?? DIATONIC_MODES[0];
+  const meta = diatonicModeMeta(modeIndex);
   const relToName = buildIntervalToDegree(meta);
   return relabelPatternList(patterns, AEOLIAN_ST, meta.modeRootSt, relToName);
 }
@@ -174,7 +182,7 @@ export function getDiatonicScaleOverview(modeIndex: number): {
   intervals: number[];
   intervalToDegree: Record<number, string>;
 } {
-  const meta = DIATONIC_MODES[modeIndex] ?? DIATONIC_MODES[0];
+  const meta = diatonicModeMeta(modeIndex);
   return {
     intervals: [...meta.intervals],
     intervalToDegree: buildIntervalToDegree(meta),

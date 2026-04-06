@@ -1,16 +1,29 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import type { FlatScaleOption } from '../data/scaleHierarchy';
 
-function normalizeQuery(s) {
+function normalizeQuery(s: string) {
   return s.trim().toLowerCase();
 }
 
 /** Every word in query must appear somewhere in searchText. */
-function optionMatches(option, queryRaw) {
+function optionMatches(option: FlatScaleOption, queryRaw: string) {
   const q = normalizeQuery(queryRaw);
   if (!q) return true;
   const words = q.split(/\s+/).filter(Boolean);
   return words.every((w) => option.searchText.includes(w));
 }
+
+type ScaleSearchComboboxProps = {
+  value: string;
+  isCustom: boolean;
+  customLabel?: string;
+  flatOptions: FlatScaleOption[];
+  onPick: (value: string) => void;
+  containerClassName?: string;
+  compact?: boolean;
+  showSelectionCaption?: boolean;
+  inputAriaLabel?: string;
+};
 
 /** Searchable scale picker: type to filter by name, group, or aliases. */
 export default function ScaleSearchCombobox({
@@ -23,22 +36,22 @@ export default function ScaleSearchCombobox({
   compact = false,
   showSelectionCaption = true,
   inputAriaLabel = 'Search or choose a scale',
-}) {
+}: ScaleSearchComboboxProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [highlight, setHighlight] = useState(0);
-  const containerRef = useRef(null);
-  const inputRef = useRef(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   const selectedOption = useMemo(
-    () => flatOptions.find((o) => o.value === value),
+    () => flatOptions.find((o: FlatScaleOption) => o.value === value),
     [flatOptions, value],
   );
 
   const displayLabel = isCustom ? customLabel : selectedOption?.label ?? 'Choose…';
 
   const filtered = useMemo(() => {
-    return flatOptions.filter((o) => optionMatches(o, query));
+    return flatOptions.filter((o: FlatScaleOption) => optionMatches(o, query));
   }, [flatOptions, query]);
 
   useEffect(() => {
@@ -48,8 +61,9 @@ export default function ScaleSearchCombobox({
 
   useEffect(() => {
     if (!open) return undefined;
-    const onDoc = (e) => {
-      if (containerRef.current && !containerRef.current.contains(e.target)) {
+    const onDoc = (e: MouseEvent) => {
+      const t = e.target;
+      if (containerRef.current && t instanceof Node && !containerRef.current.contains(t)) {
         setOpen(false);
         setQuery('');
       }
@@ -59,7 +73,7 @@ export default function ScaleSearchCombobox({
   }, [open]);
 
   const commitPick = useCallback(
-    (opt) => {
+    (opt: FlatScaleOption) => {
       onPick(opt.value);
       setOpen(false);
       setQuery('');
@@ -68,7 +82,7 @@ export default function ScaleSearchCombobox({
     [onPick],
   );
 
-  const onKeyDown = (e) => {
+  const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (!open && (e.key === 'ArrowDown' || e.key === 'Enter')) {
       setOpen(true);
       setQuery('');
@@ -158,8 +172,9 @@ export default function ScaleSearchCombobox({
           {filtered.length === 0 && (
             <li className="px-4 py-3 text-sm text-stone-500">No scales match “{query.trim()}”.</li>
           )}
-          {filtered.map((opt, i) => {
-            const showGroup = i === 0 || opt.groupLabel !== filtered[i - 1].groupLabel;
+          {filtered.map((opt: FlatScaleOption, i: number) => {
+            const prev = filtered[i - 1];
+            const showGroup = i === 0 || (prev != null && opt.groupLabel !== prev.groupLabel);
             return (
               <li key={opt.value} className="list-none">
                 {showGroup && (
