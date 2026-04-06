@@ -145,11 +145,13 @@ export default function ScaleSearchCombobox({
             `w-full rounded-xl border border-stone-200/90 bg-white pl-4 pr-11 text-sm text-stone-900 placeholder:text-stone-500
             shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-shadow
             focus:border-stone-400 focus:outline-none focus:ring-2 focus:ring-stone-900/15 focus:ring-offset-2
-            hover:border-stone-300 ` + inputPadding
+            hover:border-stone-300 dark:border-stone-600 dark:bg-gray-900 dark:text-stone-100 dark:placeholder:text-stone-500
+            dark:focus:border-stone-500 dark:focus:ring-stone-100/25 dark:focus:ring-offset-gray-950 dark:hover:border-stone-500 ` +
+            inputPadding
           }
         />
         <span
-          className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-stone-400 text-xs font-medium"
+          className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-medium text-stone-400 dark:text-stone-500"
           aria-hidden
         >
           ⌕
@@ -157,8 +159,8 @@ export default function ScaleSearchCombobox({
       </div>
 
       {showSelectionCaption && !open && !isCustom && selectedOption && (
-        <p className="mt-1.5 text-xs text-stone-500 truncate" title={selectedOption.groupLabel}>
-          <span className="text-stone-400">Selected · </span>
+        <p className="mt-1.5 truncate text-xs text-stone-500 dark:text-stone-400" title={selectedOption.groupLabel}>
+          <span className="text-stone-400 dark:text-stone-500">Selected · </span>
           {selectedOption.groupLabel}
         </p>
       )}
@@ -170,7 +172,7 @@ export default function ScaleSearchCombobox({
           className="absolute z-30 mt-1 max-h-72 w-full overflow-auto rounded-xl border border-stone-200 bg-white py-1 shadow-lg shadow-stone-900/10"
         >
           {filtered.length === 0 && (
-            <li className="px-4 py-3 text-sm text-stone-500">No scales match “{query.trim()}”.</li>
+            <li className="px-4 py-3 text-sm text-stone-500 dark:text-stone-400">No scales match “{query.trim()}”.</li>
           )}
           {filtered.map((opt: FlatScaleOption, i: number) => {
             const prev = filtered[i - 1];
@@ -178,7 +180,7 @@ export default function ScaleSearchCombobox({
             return (
               <li key={opt.value} className="list-none">
                 {showGroup && (
-                  <div className="px-3 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wide text-stone-400 bg-stone-50/90">
+                  <div className="bg-stone-50/90 px-3 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wide text-stone-400 dark:bg-gray-800 dark:text-stone-500">
                     {opt.groupLabel}
                   </div>
                 )}
@@ -188,7 +190,7 @@ export default function ScaleSearchCombobox({
                   aria-selected={value === opt.value}
                   className={`
                     flex w-full text-left px-4 py-2 text-sm transition-colors
-                    ${i === highlight ? 'bg-stone-100 text-stone-900' : 'text-stone-800 hover:bg-stone-50'}
+                    ${i === highlight ? 'bg-stone-100 text-stone-900 dark:bg-gray-800 dark:text-stone-100' : 'text-stone-800 hover:bg-stone-50 dark:text-stone-200 dark:hover:bg-gray-800/80'}
                   `}
                   onMouseEnter={() => setHighlight(i)}
                   onMouseDown={(e) => e.preventDefault()}

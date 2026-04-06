@@ -524,10 +524,10 @@ function NoScaleScalesHover({
   const rows = diatonicContextsForShape(shape, qualityName);
   return (
     <span className="group/scales relative inline-block align-baseline">
-      <span className="text-gray-400"> · </span>
+      <span className="text-gray-400 dark:text-gray-600"> · </span>
       <span
         tabIndex={0}
-        className="cursor-help border-b border-dotted border-indigo-600/90 font-sans text-[11px] font-medium text-indigo-700 outline-none hover:border-indigo-800 hover:text-indigo-900 focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-indigo-400"
+        className="cursor-help border-b border-dotted border-indigo-600/90 font-sans text-[11px] font-medium text-indigo-700 outline-none hover:border-indigo-800 hover:text-indigo-900 focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-indigo-400 dark:border-indigo-400 dark:text-indigo-400 dark:hover:border-indigo-300 dark:hover:text-indigo-300 dark:focus-visible:ring-indigo-500"
       >
         scales
       </span>
@@ -623,19 +623,19 @@ export default function Triads() {
 
   return (
     <div className="w-full min-w-0 max-w-full">
-      <h2 className="text-lg font-semibold text-gray-700 mb-1 uppercase tracking-wide">
+      <h2 className="mb-1 text-lg font-semibold uppercase tracking-wide text-gray-700 dark:text-gray-200">
         Triads — A · D · G strings
       </h2>
-      <p className="text-xs text-gray-400 mb-6">
+      <p className="mb-6 text-xs text-gray-400 dark:text-gray-500">
         All movable shapes. A string at fret 0; negative = toward nut, positive = toward bridge.
       </p>
 
       {/* ── Filter bar ── */}
-      <div className="mb-8 p-4 bg-gray-50 rounded-lg border border-gray-200 flex flex-col gap-4">
-        <div className="flex flex-wrap gap-6 items-start">
+      <div className="mb-8 flex flex-col gap-4 rounded-lg border border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-900/75 dark:shadow-inner dark:shadow-black/20">
+        <div className="flex flex-wrap items-start gap-6">
         {/* Scale type → mode → low note (A) */}
         <div>
-          <div className="text-xs font-medium text-gray-500 mb-1 uppercase tracking-wide">
+          <div className="mb-1 text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
             Scale type
           </div>
           <select
@@ -658,7 +658,7 @@ export default function Triads() {
               );
               setFilterDeg(null);
             }}
-            className="text-sm border border-gray-300 rounded px-2 py-1 bg-white text-gray-700 min-w-[12rem]"
+            className="min-w-[12rem] rounded border border-gray-300 bg-white px-2 py-1 text-sm text-gray-800 dark:border-gray-600 dark:bg-gray-950 dark:text-gray-100"
           >
             <option value="">(no scale)</option>
             {Object.entries(SCALE_TYPES).map(([id, { label }]) => (
@@ -671,14 +671,16 @@ export default function Triads() {
 
         {scaleTypeId && (
           <div>
-            <div className="text-xs font-medium text-gray-500 mb-1 uppercase tracking-wide">Mode</div>
+            <div className="mb-1 text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
+              Mode
+            </div>
             <select
               value={modeName}
               onChange={(e) => {
                 setModeName(e.target.value as ModeKey);
                 setFilterDeg(null);
               }}
-              className="text-sm border border-gray-300 rounded px-2 py-1 bg-white text-gray-700 min-w-[11rem]"
+              className="min-w-[11rem] rounded border border-gray-300 bg-white px-2 py-1 text-sm text-gray-800 dark:border-gray-600 dark:bg-gray-950 dark:text-gray-100"
             >
               {(SCALE_TYPES[scaleTypeId].modeKeys as ModeKey[]).map((key) => (
                 <option key={key} value={key}>
@@ -691,17 +693,17 @@ export default function Triads() {
 
         {modeData && (
           <div>
-            <div className="text-xs font-medium text-gray-500 mb-1 uppercase tracking-wide">
+            <div className="mb-1 text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
               Low note (A string)
             </div>
-            <div className="flex gap-1 flex-wrap">
+            <div className="flex flex-wrap gap-1">
               <button
                 type="button"
                 onClick={() => setFilterDeg(null)}
-                className={`text-xs px-2 py-1 rounded border transition-colors ${
+                className={`rounded border px-2 py-1 text-xs transition-colors ${
                   filterDeg === null
-                    ? 'bg-gray-800 text-white border-gray-800'
-                    : 'border-gray-300 text-gray-600 hover:border-gray-500'
+                    ? 'border-gray-800 bg-gray-800 text-white dark:border-amber-600 dark:bg-amber-600 dark:text-white'
+                    : 'border-gray-300 bg-white text-gray-700 hover:border-gray-500 dark:border-gray-600 dark:bg-gray-950/80 dark:text-gray-300 dark:hover:border-gray-500 dark:hover:bg-gray-900'
                 }`}
               >
                 all
@@ -711,10 +713,10 @@ export default function Triads() {
                   key={i}
                   type="button"
                   onClick={() => setFilterDeg(filterDeg === i ? null : i)}
-                  className={`text-xs px-2 py-1 rounded border font-mono transition-colors ${
+                  className={`rounded border px-2 py-1 font-mono text-xs transition-colors ${
                     filterDeg === i
-                      ? 'bg-gray-800 text-white border-gray-800'
-                      : 'border-gray-300 text-gray-600 hover:border-gray-500'
+                      ? 'border-gray-800 bg-gray-800 text-white dark:border-amber-600 dark:bg-amber-600 dark:text-white'
+                      : 'border-gray-300 bg-white text-gray-700 hover:border-gray-500 dark:border-gray-600 dark:bg-gray-950/80 dark:text-gray-300 dark:hover:border-gray-500 dark:hover:bg-gray-900'
                   }`}
                 >
                   {deg}
@@ -726,15 +728,17 @@ export default function Triads() {
 
         {modeData && (
           <div>
-            <div className="text-xs font-medium text-gray-500 mb-1 uppercase tracking-wide">Organize</div>
-            <div className="flex gap-1 flex-wrap">
+            <div className="mb-1 text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
+              Organize
+            </div>
+            <div className="flex flex-wrap gap-1">
               <button
                 type="button"
                 onClick={() => setGroupBy('quality')}
-                className={`text-xs px-2 py-1 rounded border transition-colors ${
+                className={`rounded border px-2 py-1 text-xs transition-colors ${
                   groupBy === 'quality'
-                    ? 'bg-gray-800 text-white border-gray-800'
-                    : 'border-gray-300 text-gray-600 hover:border-gray-500'
+                    ? 'border-gray-800 bg-gray-800 text-white dark:border-amber-600 dark:bg-amber-600 dark:text-white'
+                    : 'border-gray-300 bg-white text-gray-700 hover:border-gray-500 dark:border-gray-600 dark:bg-gray-950/80 dark:text-gray-300 dark:hover:border-gray-500 dark:hover:bg-gray-900'
                 }`}
               >
                 Chord type
@@ -742,10 +746,10 @@ export default function Triads() {
               <button
                 type="button"
                 onClick={() => setGroupBy('degree')}
-                className={`text-xs px-2 py-1 rounded border transition-colors ${
+                className={`rounded border px-2 py-1 text-xs transition-colors ${
                   groupBy === 'degree'
-                    ? 'bg-gray-800 text-white border-gray-800'
-                    : 'border-gray-300 text-gray-600 hover:border-gray-500'
+                    ? 'border-gray-800 bg-gray-800 text-white dark:border-amber-600 dark:bg-amber-600 dark:text-white'
+                    : 'border-gray-300 bg-white text-gray-700 hover:border-gray-500 dark:border-gray-600 dark:bg-gray-950/80 dark:text-gray-300 dark:hover:border-gray-500 dark:hover:bg-gray-900'
                 }`}
               >
                 Chord in key
@@ -755,7 +759,9 @@ export default function Triads() {
         )}
 
         <div>
-          <div className="text-xs font-medium text-gray-500 mb-1 uppercase tracking-wide">Max fret spread</div>
+          <div className="mb-1 text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
+            Max fret spread
+          </div>
           <div className="flex items-center gap-2">
             <input
               type="number"
@@ -767,18 +773,18 @@ export default function Triads() {
                 if (!Number.isFinite(v)) return;
                 setMaxSpread(Math.min(18, Math.max(0, v)));
               }}
-              className="w-16 text-sm border border-gray-300 rounded px-2 py-1 bg-white text-gray-700 font-mono"
+              className="w-16 rounded border border-gray-300 bg-white px-2 py-1 font-mono text-sm text-gray-800 dark:border-gray-600 dark:bg-gray-950 dark:text-gray-100"
             />
-            <span className="text-xs text-gray-500">frets (max − min)</span>
+            <span className="text-xs text-gray-500 dark:text-gray-400">frets (max − min)</span>
           </div>
         </div>
         </div>
 
-        <div className="w-full min-w-0 border-t border-gray-200 pt-4">
+        <div className="w-full min-w-0 border-t border-gray-200 pt-4 dark:border-gray-700">
           <button
             type="button"
             onClick={() => setShapeFilterSectionOpen((o) => !o)}
-            className="flex min-w-0 items-center gap-2 rounded-md py-0.5 pl-0.5 pr-2 text-left hover:bg-gray-200/60 -ml-0.5 transition-colors"
+            className="-ml-0.5 flex min-w-0 items-center gap-2 rounded-md py-0.5 pl-0.5 pr-2 text-left transition-colors hover:bg-gray-200/60 dark:hover:bg-gray-800/70"
             aria-expanded={shapeFilterSectionOpen}
             aria-controls="triads-shape-filter-panel"
             id="triads-shape-filter-heading"
@@ -786,11 +792,11 @@ export default function Triads() {
             <span className="w-3 shrink-0 text-[10px] font-mono text-gray-400" aria-hidden>
               {shapeFilterSectionOpen ? '▼' : '▶'}
             </span>
-            <span className="text-xs font-medium text-gray-500 uppercase tracking-wide">
+            <span className="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
               Shape filter
             </span>
             {shapeFilterActive && (
-              <span className="text-[11px] font-medium text-indigo-600">on</span>
+              <span className="text-[11px] font-medium text-indigo-600 dark:text-indigo-400">on</span>
             )}
           </button>
           {shapeFilterSectionOpen && (
@@ -811,12 +817,12 @@ export default function Triads() {
           )}
         </div>
 
-        <div className="w-full min-w-0 border-t border-gray-200 pt-4">
+        <div className="w-full min-w-0 border-t border-gray-200 pt-4 dark:border-gray-700">
           <div className="flex flex-wrap items-center justify-between gap-3 gap-y-2">
             <button
               type="button"
               onClick={() => setModsSectionOpen((o) => !o)}
-              className="flex min-w-0 items-center gap-2 rounded-md py-0.5 pl-0.5 pr-2 text-left hover:bg-gray-200/60 -ml-0.5 transition-colors"
+              className="-ml-0.5 flex min-w-0 items-center gap-2 rounded-md py-0.5 pl-0.5 pr-2 text-left transition-colors hover:bg-gray-200/60 dark:hover:bg-gray-800/70"
               aria-expanded={modsSectionOpen}
               aria-controls="triads-chord-modifications-panel"
               id="triads-chord-modifications-heading"
@@ -824,10 +830,10 @@ export default function Triads() {
               <span className="text-[10px] font-mono text-gray-400 w-3 shrink-0" aria-hidden>
                 {modsSectionOpen ? '▼' : '▶'}
               </span>
-              <span className="text-xs font-medium text-gray-500 uppercase tracking-wide">
+              <span className="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
                 Chord modifications
               </span>
-              <span className="text-[11px] tabular-nums text-gray-400">
+              <span className="text-[11px] tabular-nums text-gray-400 dark:text-gray-500">
                 ({modsEnabledCount}/{QUALITIES.length} on)
               </span>
             </button>
@@ -844,37 +850,37 @@ export default function Triads() {
                 }
                 className={`rounded border px-2 py-1 font-medium transition-colors ${
                   showInversions
-                    ? 'border-gray-800 bg-gray-800 text-white'
-                    : 'border-gray-300 bg-white text-gray-600 hover:border-gray-500'
+                    ? 'border-gray-800 bg-gray-800 text-white dark:border-amber-600 dark:bg-amber-600 dark:text-white'
+                    : 'border-gray-300 bg-white text-gray-700 hover:border-gray-500 dark:border-gray-600 dark:bg-gray-950/80 dark:text-gray-300 dark:hover:border-gray-500 dark:hover:bg-gray-900'
                 }`}
               >
                 Inversions
               </button>
-              <span className="text-gray-300" aria-hidden>
+              <span className="text-gray-300 dark:text-gray-600" aria-hidden>
                 |
               </span>
               <span className="flex flex-wrap items-center gap-x-1.5 text-[11px]">
                 <button
                   type="button"
                   onClick={() => setModificationsOn(allModificationsOn())}
-                  className="font-medium text-indigo-600 hover:text-indigo-800"
+                  className="font-medium text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 dark:hover:text-indigo-300"
                 >
                   All on
                 </button>
-                <span className="text-gray-300">|</span>
+                <span className="text-gray-300 dark:text-gray-600">|</span>
                 <button
                   type="button"
                   onClick={() => setModificationsOn(standardModificationsOn())}
                   title="Major, Minor, Diminished, Augmented only"
-                  className="font-medium text-indigo-600 hover:text-indigo-800"
+                  className="font-medium text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 dark:hover:text-indigo-300"
                 >
                   Standard
                 </button>
-                <span className="text-gray-300">|</span>
+                <span className="text-gray-300 dark:text-gray-600">|</span>
                 <button
                   type="button"
                   onClick={() => setModificationsOn(allModificationsOff())}
-                  className="font-medium text-gray-500 hover:text-gray-700"
+                  className="font-medium text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
                 >
                   All off
                 </button>
@@ -890,7 +896,7 @@ export default function Triads() {
             >
               {CHORD_MODIFICATION_GROUPS.map(({ label, names }) => (
                 <div key={label} className="flex flex-wrap items-start gap-x-3 gap-y-1">
-                  <span className="text-[10px] font-semibold text-gray-400 uppercase tracking-wide w-[5.5rem] shrink-0 pt-0.5">
+                  <span className="w-[5.5rem] shrink-0 pt-0.5 text-[10px] font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500">
                     {label}
                   </span>
                   <div className="flex flex-wrap gap-1 min-w-0">
@@ -905,16 +911,18 @@ export default function Triads() {
                           onClick={() =>
                             setModificationsOn((prev) => ({ ...prev, [name]: !prev[name] }))
                           }
-                          className={`text-xs px-2 py-1 rounded border transition-colors inline-flex items-center gap-1.5 ${
+                          className={`inline-flex items-center gap-1.5 rounded border px-2 py-1 text-xs transition-colors ${
                             on
-                              ? 'bg-gray-800 text-white border-gray-800'
-                              : 'border-gray-300 bg-white text-gray-500 hover:border-gray-500 hover:text-gray-800'
+                              ? 'border-gray-800 bg-gray-800 text-white dark:border-amber-600 dark:bg-amber-600 dark:text-white'
+                              : 'border-gray-300 bg-white text-gray-600 hover:border-gray-500 hover:text-gray-900 dark:border-gray-600 dark:bg-gray-950/80 dark:text-gray-400 dark:hover:border-gray-500 dark:hover:bg-gray-900 dark:hover:text-gray-200'
                           }`}
                         >
                           <span>{name}</span>
                           <span
-                            className={`tabular-nums min-w-[1.1rem] text-center rounded px-1 text-[10px] font-bold leading-none ${
-                              on ? 'bg-white/25 text-white' : 'bg-gray-100 text-gray-700 ring-1 ring-inset ring-gray-200'
+                            className={`min-w-[1.1rem] rounded px-1 text-center text-[10px] font-bold leading-none tabular-nums ${
+                              on
+                                ? 'bg-white/25 text-white'
+                                : 'bg-gray-100 text-gray-700 ring-1 ring-inset ring-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:ring-gray-700'
                             }`}
                           >
                             {count}
@@ -969,11 +977,12 @@ export default function Triads() {
                   <div key={`root-${rootIdx}`}>
                     <div className="mb-4">
                       <h3 className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                        <span className="text-2xl font-bold text-gray-900 font-mono tracking-tight">
+                        <span className="font-mono text-2xl font-bold tracking-tight text-gray-900 dark:text-gray-100">
                           {sectionRoman}
                         </span>
-                        <span className="text-sm font-medium text-gray-500">
-                          rooted on <span className="font-mono text-gray-700">{rootDegSym}</span>
+                        <span className="text-sm font-medium text-gray-500 dark:text-gray-400">
+                          rooted on{' '}
+                          <span className="font-mono text-gray-800 dark:text-gray-300">{rootDegSym}</span>
                         </span>
                       </h3>
                     </div>
@@ -995,17 +1004,17 @@ export default function Triads() {
                               hoverBassDegreeIdx={dIdx}
                             />
                             <div
-                              className="mt-1 pl-1 text-[11px] leading-snug text-gray-600 font-mono"
+                              className="mt-1 pl-1 font-mono text-[11px] leading-snug text-gray-600 dark:text-gray-400"
                               title={`${qn} · ${fq} · ${roman} · ${shape.name} · A string ${bassDeg}`}
                             >
-                              <span className="font-sans font-semibold text-gray-800">{qn}</span>
-                              <span className="text-gray-400"> · </span>
+                              <span className="font-sans font-semibold text-gray-800 dark:text-gray-200">{qn}</span>
+                              <span className="text-gray-400 dark:text-gray-600"> · </span>
                               <span>{compactFormula(fq)}</span>
-                              <span className="text-gray-400"> · </span>
-                              <span className="text-indigo-600 font-bold">{roman}</span>
-                              <span className="text-gray-400"> · </span>
+                              <span className="text-gray-400 dark:text-gray-600"> · </span>
+                              <span className="font-bold text-indigo-600 dark:text-indigo-400">{roman}</span>
+                              <span className="text-gray-400 dark:text-gray-600"> · </span>
                               <span>{shortVoicing(shape.name)}</span>
-                              <span className="text-gray-400"> · </span>
+                              <span className="text-gray-400 dark:text-gray-600"> · </span>
                               <span>A={bassDeg}</span>
                             </div>
                           </div>
@@ -1049,9 +1058,11 @@ export default function Triads() {
               return (
                 <div key={qualityName}>
                   <div className="mb-4">
-                    <h3 className="text-sm font-semibold text-gray-700 uppercase tracking-wide flex items-baseline gap-2">
-                      <span className="text-base font-bold text-gray-900">{qualityName}</span>
-                      <span className="text-gray-400 font-normal normal-case tracking-normal">{formula}</span>
+                    <h3 className="flex items-baseline gap-2 text-sm font-semibold uppercase tracking-wide text-gray-700 dark:text-gray-300">
+                      <span className="text-base font-bold text-gray-900 dark:text-gray-100">{qualityName}</span>
+                      <span className="font-normal normal-case tracking-normal text-gray-400 dark:text-gray-500">
+                        {formula}
+                      </span>
                     </h3>
                   </div>
                   <div className="flex flex-wrap gap-6 sm:gap-x-8 gap-y-8 items-start justify-start">
@@ -1077,29 +1088,33 @@ export default function Triads() {
                           </div>
                           {label && modeData && filterDeg !== null && (
                             <div
-                              className="mt-1 pl-1 text-[11px] leading-snug text-gray-600 font-mono"
+                              className="mt-1 pl-1 font-mono text-[11px] leading-snug text-gray-600 dark:text-gray-400"
                               title={`${qualityName} · ${formula} · ${label} · ${shape.name} · A string ${modeData.degrees[filterDeg]}`}
                             >
-                              <span className="font-sans font-semibold text-gray-800">{qualityName}</span>
-                              <span className="text-gray-400"> · </span>
+                              <span className="font-sans font-semibold text-gray-800 dark:text-gray-200">
+                                {qualityName}
+                              </span>
+                              <span className="text-gray-400 dark:text-gray-600"> · </span>
                               <span>{compactFormula(formula)}</span>
-                              <span className="text-gray-400"> · </span>
-                              <span className="text-indigo-600 font-bold">{label}</span>
-                              <span className="text-gray-400"> · </span>
+                              <span className="text-gray-400 dark:text-gray-600"> · </span>
+                              <span className="font-bold text-indigo-600 dark:text-indigo-400">{label}</span>
+                              <span className="text-gray-400 dark:text-gray-600"> · </span>
                               <span>{shortVoicing(shape.name)}</span>
-                              <span className="text-gray-400"> · </span>
+                              <span className="text-gray-400 dark:text-gray-600"> · </span>
                               <span>A={modeData.degrees[filterDeg]}</span>
                             </div>
                           )}
                           {!modeData && (
                             <div
-                              className="mt-1 pl-1 text-[11px] leading-snug text-gray-600 font-mono"
+                              className="mt-1 pl-1 font-mono text-[11px] leading-snug text-gray-600 dark:text-gray-400"
                               title={`${qualityName} · ${formula} · ${shape.name}`}
                             >
-                              <span className="font-sans font-semibold text-gray-800">{qualityName}</span>
-                              <span className="text-gray-400"> · </span>
+                              <span className="font-sans font-semibold text-gray-800 dark:text-gray-200">
+                                {qualityName}
+                              </span>
+                              <span className="text-gray-400 dark:text-gray-600"> · </span>
                               <span>{compactFormula(formula)}</span>
-                              <span className="text-gray-400"> · </span>
+                              <span className="text-gray-400 dark:text-gray-600"> · </span>
                               <span>{shortVoicing(shape.name)}</span>
                               <NoScaleScalesHover shape={shape} qualityName={qualityName} />
                             </div>

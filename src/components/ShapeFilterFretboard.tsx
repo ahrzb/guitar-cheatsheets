@@ -193,18 +193,18 @@ export default function ShapeFilterFretboard({
 
   function dotFillClass(entry: { label: string; inScale: boolean }) {
     return entry.inScale
-      ? DEGREE_BG[entry.label] ?? 'bg-gray-500 text-white'
-      : 'bg-gray-500 text-white';
+      ? DEGREE_BG[entry.label] ?? 'bg-gray-500 text-white dark:bg-gray-600'
+      : 'bg-gray-500 text-white dark:bg-gray-600';
   }
 
   return (
-    <div className="min-w-0 rounded-md border border-gray-300 bg-amber-50/40 px-3 py-2">
+    <div className="min-w-0 rounded-md border border-gray-300 bg-amber-50/40 px-3 py-2 dark:border-gray-600 dark:bg-amber-950/30">
       {filterOn && (
         <div className="mb-2 flex justify-end">
           <button
             type="button"
             onClick={() => onChange([anchorCol, null, null] as ShapeFilterCols)}
-            className="text-[11px] font-medium text-indigo-600 hover:text-indigo-800"
+            className="text-[11px] font-medium text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 dark:hover:text-indigo-300"
           >
             Clear D / G
           </button>
@@ -214,11 +214,11 @@ export default function ShapeFilterFretboard({
       <div className="inline-flex w-max max-w-full min-w-0 flex-col select-none overflow-x-auto rounded border border-gray-400 bg-white">
         <div className="flex bg-amber-50">
           {/* String names — same column as ChordDiagram */}
-          <div className="flex flex-col border-r border-gray-500 shrink-0">
+          <div className="flex shrink-0 flex-col border-r border-gray-500 dark:border-gray-600">
             {displayOrder.map((strIdx) => (
               <div key={strIdx} className="flex h-10 w-8 items-center justify-center gap-0.5">
                 <span className="w-3 text-right text-[10px] font-mono text-gray-400" aria-hidden />
-                <span className="w-3 text-center text-[10px] font-mono text-gray-400">
+                <span className="w-3 text-center font-mono text-[10px] text-gray-400 dark:text-gray-500">
                   {STRING_NAMES[strIdx]}
                 </span>
               </div>
@@ -226,7 +226,7 @@ export default function ShapeFilterFretboard({
           </div>
 
           {/* Centered diagrams: thin divider (no nut), matches ChordDiagram */}
-          <div className="w-[2px] shrink-0 self-stretch bg-gray-500" />
+          <div className="w-[2px] shrink-0 self-stretch bg-gray-500 dark:bg-gray-600" />
 
           {Array.from({ length: numCols }, (_, colIdx) => (
             <div key={colIdx} className="flex items-stretch">
@@ -257,9 +257,9 @@ export default function ShapeFilterFretboard({
                         if (!isA) setHoverCell(null);
                       }}
                     >
-                      <div className="absolute inset-x-0 top-1/2 h-[2px] -translate-y-1/2 bg-gray-400" />
+                      <div className="absolute inset-x-0 top-1/2 h-[2px] -translate-y-1/2 bg-gray-400 dark:bg-gray-600" />
                       {isA && !isAnchor && (
-                        <div className="relative z-0 h-full w-full bg-amber-50/70" aria-hidden />
+                        <div className="relative z-0 h-full w-full bg-amber-50/70 dark:bg-gray-900/70" aria-hidden />
                       )}
                       {isAnchor && anchorLbl && (
                         <span
@@ -273,7 +273,7 @@ export default function ShapeFilterFretboard({
                         <button
                           type="button"
                           onClick={() => toggleAtString(strIdx, colIdx)}
-                          className="relative z-10 flex h-full w-full items-center justify-center transition-colors hover:bg-gray-200/50"
+                          className="relative z-10 flex h-full w-full items-center justify-center transition-colors hover:bg-gray-200/50 dark:hover:bg-gray-800/60"
                           aria-pressed={selected}
                           aria-label={`${STRING_NAMES[strIdx]} string, relative column ${relLabel(colIdx)}`}
                         >
@@ -289,7 +289,7 @@ export default function ShapeFilterFretboard({
                               className={`relative z-10 flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-bold ring-1 ring-inset ring-white/50 ${
                                 hoverPreview.inScale
                                   ? `opacity-45 ${DEGREE_BG[hoverPreview.label] ?? 'bg-gray-400 text-white'}`
-                                  : 'opacity-50 bg-gray-500 text-gray-100'
+                                  : 'bg-gray-500 text-gray-100 opacity-50 dark:bg-gray-600'
                               }`}
                             >
                               {hoverPreview.label}
@@ -301,20 +301,20 @@ export default function ShapeFilterFretboard({
                   );
                 })}
               </div>
-              <div className="w-[2px] shrink-0 self-stretch bg-gray-500" />
+              <div className="w-[2px] shrink-0 self-stretch bg-gray-500 dark:bg-gray-600" />
             </div>
           ))}
 
           {/* Scale / degree labels — same strip as ChordDiagram RHS */}
-          <div className="flex shrink-0 flex-col border-l border-gray-300 bg-amber-50">
+          <div className="flex shrink-0 flex-col border-l border-gray-300 bg-amber-50 dark:border-gray-600 dark:bg-gray-900/80">
             {displayOrder.map((strIdx) => {
               const entry = rhsByStrIdx?.[strIdx];
               if (!entry) {
                 return <div key={strIdx} className="flex h-10 w-8 items-center justify-center" />;
               }
               const colorClass = entry.inScale
-                ? DEGREE_BG[entry.label] ?? 'bg-gray-200 text-gray-600'
-                : 'bg-gray-500 text-gray-100';
+                ? DEGREE_BG[entry.label] ?? 'bg-gray-200 text-gray-600 dark:bg-gray-700 dark:text-gray-200'
+                : 'bg-gray-500 text-gray-100 dark:bg-gray-600';
               return (
                 <div key={strIdx} className="flex h-10 w-8 items-center justify-center">
                   <span
@@ -336,12 +336,12 @@ export default function ShapeFilterFretboard({
         </div>
 
         {/* Fret offset row — below grid like ChordDiagram */}
-        <div className="flex border-t border-gray-300 bg-amber-100">
+        <div className="flex border-t border-gray-300 bg-amber-100 dark:border-gray-600 dark:bg-gray-800/90">
           <div className="h-8 w-8 shrink-0" />
           <div className="w-[2px] shrink-0" />
           {Array.from({ length: numCols }, (_, i) => (
             <div key={i} className="flex items-center">
-              <div className={`${cellW} py-1 text-center font-mono text-[10px] text-gray-400`}>
+              <div className={`${cellW} py-1 text-center font-mono text-[10px] text-gray-400 dark:text-gray-500`}>
                 {relLabel(i)}
               </div>
               <div className="w-[2px] shrink-0" />

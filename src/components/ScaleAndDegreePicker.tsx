@@ -1,4 +1,8 @@
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { PITCH_CLASS_NAMES } from '../utils/noteLabel';
+
+const TOOLTIP_HOVER_MS = 900;
 
 type ChromaticSlot = { st: number; label: string; hint: string };
 
@@ -22,6 +26,113 @@ function ModeNavTriangle({ dir }: { dir: 'left' | 'right' }) {
         <polygon points="8,5 2,1.5 2,8.5" fill="currentColor" />
       )}
     </svg>
+  );
+}
+
+type DegreeSlotProps = {
+  tip: string;
+  ariaLabel: string;
+  ariaPressed: boolean;
+  noteRowClass: string;
+  btnVisual: string;
+  locked: boolean;
+  label: string;
+  note: string;
+  onActivate: () => void;
+};
+
+function DegreeSlot({
+  tip,
+  ariaLabel,
+  ariaPressed,
+  noteRowClass,
+  btnVisual,
+  locked,
+  label,
+  note,
+  onActivate,
+}: DegreeSlotProps) {
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [open, setOpen] = useState(false);
+  const [anchor, setAnchor] = useState<{ x: number; y: number } | null>(null);
+
+  const clearTimer = () => {
+    if (timerRef.current != null) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+  };
+
+  useEffect(() => () => clearTimer(), []);
+
+  const scheduleOpen = () => {
+    clearTimer();
+    timerRef.current = setTimeout(() => {
+      const el = wrapRef.current;
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      setAnchor({ x: r.left + r.width / 2, y: r.top });
+      setOpen(true);
+    }, TOOLTIP_HOVER_MS);
+  };
+
+  const hide = () => {
+    clearTimer();
+    setOpen(false);
+    setAnchor(null);
+  };
+
+  const tooltip =
+    open &&
+    anchor &&
+    createPortal(
+      <div
+        role="tooltip"
+        className="pointer-events-none fixed z-[9999] w-max max-w-[min(18rem,calc(100vw-1.5rem))] rounded-md border border-stone-600/90 bg-stone-900 px-2.5 py-2 text-left text-[11px] leading-snug text-stone-100 shadow-xl dark:border-stone-500 dark:bg-stone-800 dark:text-stone-50"
+        style={{
+          left: anchor.x,
+          top: anchor.y,
+          transform: 'translate(-50%, calc(-100% - 8px))',
+        }}
+      >
+        {tip}
+      </div>,
+      document.body,
+    );
+
+  return (
+    <>
+      <div
+        ref={wrapRef}
+        className="flex min-w-[2rem] flex-1 basis-0 flex-col items-center gap-1"
+        onMouseEnter={scheduleOpen}
+        onMouseLeave={hide}
+      >
+        <span
+          className={`flex h-4 w-full items-center justify-center text-center font-mono text-[10px] leading-none tabular-nums ${noteRowClass}`}
+          aria-hidden
+        >
+          {note}
+        </span>
+        <button
+          type="button"
+          disabled={locked}
+          aria-pressed={ariaPressed}
+          aria-label={ariaLabel}
+          onClick={() => onActivate()}
+          className={`
+                    w-full min-w-0 rounded-lg border px-0.5 py-2 text-center font-mono text-xs font-bold leading-none
+                    transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/50 focus-visible:ring-offset-2 dark:focus-visible:ring-emerald-400/45 dark:focus-visible:ring-offset-gray-950
+                    ${locked ? 'cursor-default' : 'cursor-pointer'}
+                    ${btnVisual}
+                  `}
+        >
+          {label}
+        </button>
+      </div>
+      {tooltip}
+    </>
   );
 }
 
@@ -56,8 +167,8 @@ export default function ScaleAndDegreePicker({
               transition-colors
               focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-900/35 focus-visible:ring-offset-2
               ${canRotateMode
-                ? 'cursor-pointer text-neutral-900 hover:bg-stone-900/5'
-                : 'cursor-not-allowed text-stone-400 opacity-45'}
+                ? 'cursor-pointer text-neutral-900 hover:bg-stone-900/5 dark:text-stone-200 dark:hover:bg-stone-100/10'
+                : 'cursor-not-allowed text-stone-400 opacity-45 dark:text-stone-600'}
             `}
           >
             <ModeNavTriangle dir="left" />
@@ -69,51 +180,46 @@ export default function ScaleAndDegreePicker({
             const note = PITCH_CLASS_NAMES[(tonicPitchClass + st) % 12];
             const hintSuffix = hint ? ` · ${hint}` : '';
             const tip = locked
-              ? `Root (always in scale)${hintSuffix}`
+              ? `Root: always in scale (emerald). Same as colored root dot on the fretboard${hintSuffix}.`
               : inScale
-                ? `In scale — click for context note (gray)${hintSuffix}: ${label} (${note})`
+                ? `In scale (emerald) — colored degree dot on fretboard. Click → context only (slate dot, not in scale formula)${hintSuffix}. ${label} = ${note}`
                 : context
-                  ? `Context note — click to turn off${hintSuffix}: ${label} (${note})`
-                  : `Not in scale — click to add${hintSuffix}: ${label} (${note})`;
-            const noteRowClass = locked || inScale
-              ? 'text-stone-700'
-              : context
-                ? 'text-stone-500'
-                : 'text-stone-400';
-            const ariaPressed = locked ? true : inScale ? true : context ? 'mixed' : false;
-            const btnVisual =
+                  ? `Context only (slate) — shown as slate reference dot, not a scale degree. Click → off (hidden)${hintSuffix}. ${label} = ${note}`
+                  : `Off — not shown on fretboard. Click → add to scale (emerald)${hintSuffix}. ${label} = ${note}`;
+            const ariaLabel = locked
+              ? `Root ${label}, pitch ${note}; always in scale`
+              : inScale
+                ? `${label} (${note}): in scale; activates context-only mode when clicked`
+                : context
+                  ? `${label} (${note}): context only, not in scale; click to hide from fretboard`
+                  : `${label} (${note}): off; click to add to scale`;
+            const noteRowClass =
               locked || inScale
-                ? 'border-stone-900 bg-stone-900 text-white'
+                ? 'font-semibold text-emerald-900 dark:text-emerald-300'
                 : context
-                  ? 'border-slate-500 bg-slate-500 text-white'
-                  : 'border-stone-200 bg-white text-stone-600 hover:border-stone-400 hover:bg-white';
+                  ? 'font-medium text-slate-600 dark:text-slate-400'
+                  : 'font-normal text-stone-400/80 dark:text-stone-600';
+            const ariaPressed = locked || inScale;
+            const btnVisual = locked
+              ? 'border-emerald-800 bg-emerald-600 text-white shadow-sm ring-2 ring-amber-400 ring-offset-1 ring-offset-white dark:border-emerald-500 dark:bg-emerald-600 dark:ring-amber-400 dark:ring-offset-gray-950'
+              : inScale
+                ? 'border-emerald-800 bg-emerald-700 text-white shadow-sm dark:border-emerald-500 dark:bg-emerald-600'
+                : context
+                  ? 'border-2 border-slate-400 bg-slate-500 text-white shadow-sm dark:border-slate-400 dark:bg-slate-600 dark:text-white'
+                  : 'border-2 border-dashed border-stone-300 bg-stone-50 text-stone-500 hover:border-stone-400 hover:bg-stone-100/80 dark:border-stone-600 dark:bg-stone-950/70 dark:text-stone-500 dark:hover:border-stone-500 dark:hover:bg-stone-900/80';
             return (
-              <div
+              <DegreeSlot
                 key={st}
-                className="flex min-w-[2rem] flex-1 basis-0 flex-col items-center gap-1"
-              >
-                <span
-                  className={`flex h-4 w-full items-center justify-center text-center font-mono text-[10px] font-semibold leading-none tabular-nums ${noteRowClass}`}
-                  aria-hidden
-                >
-                  {note}
-                </span>
-                <button
-                  type="button"
-                  disabled={locked}
-                  aria-pressed={ariaPressed}
-                  title={tip}
-                  onClick={() => onCycleStep?.(st)}
-                  className={`
-                    w-full min-w-0 rounded-lg border px-0.5 py-2 text-center font-mono text-xs font-bold leading-none
-                    transition-colors
-                    ${locked ? 'cursor-default ring-1 ring-stone-400 ring-inset' : 'cursor-pointer'}
-                    ${btnVisual}
-                  `}
-                >
-                  {label}
-                </button>
-              </div>
+                tip={tip}
+                ariaLabel={ariaLabel}
+                ariaPressed={ariaPressed}
+                noteRowClass={noteRowClass}
+                btnVisual={btnVisual}
+                locked={locked}
+                label={label}
+                note={note}
+                onActivate={() => onCycleStep?.(st)}
+              />
             );
           })}
           <button
@@ -127,8 +233,8 @@ export default function ScaleAndDegreePicker({
               transition-colors
               focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-900/35 focus-visible:ring-offset-2
               ${canRotateMode
-                ? 'cursor-pointer text-neutral-900 hover:bg-stone-900/5'
-                : 'cursor-not-allowed text-stone-400 opacity-45'}
+                ? 'cursor-pointer text-neutral-900 hover:bg-stone-900/5 dark:text-stone-200 dark:hover:bg-stone-100/10'
+                : 'cursor-not-allowed text-stone-400 opacity-45 dark:text-stone-600'}
             `}
           >
             <ModeNavTriangle dir="right" />
@@ -136,7 +242,7 @@ export default function ScaleAndDegreePicker({
         </div>
       </div>
 
-      {parseError && <p className="mt-3 text-sm text-red-600">{parseError}</p>}
+      {parseError && <p className="mt-3 text-sm text-red-600 dark:text-red-400">{parseError}</p>}
     </div>
   );
 }

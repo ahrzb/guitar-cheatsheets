@@ -191,31 +191,34 @@ export default function ChordDiagram({
   }
 
   function dotClassForLabel(lbl: string, diatonic: boolean): string {
-    if (!diatonic) return 'bg-gray-500 text-white';
+    if (!diatonic) return 'bg-gray-500 text-white dark:bg-gray-600';
     return DEGREE_COLORS[lbl as DegreeColorKey] ?? 'bg-gray-500 text-white';
   }
 
   return (
     <div className="flex w-max max-w-full min-w-0 flex-col select-none">
       {/* Chord name */}
-      <div className="text-sm font-semibold text-gray-700 mb-2 truncate" title={name}>
+      <div
+        className="mb-2 truncate text-sm font-semibold text-gray-700 dark:text-gray-200"
+        title={name}
+      >
         {name}
       </div>
 
-      <div className="inline-flex w-max max-w-full min-w-0 flex-col border border-gray-400 rounded">
-        <div className="flex bg-amber-50">
+      <div className="inline-flex w-max max-w-full min-w-0 flex-col rounded border border-gray-400 dark:border-gray-600">
+        <div className="flex bg-amber-50 dark:bg-gray-950/90">
           {/* String label column */}
-          <div className="flex flex-col border-r border-gray-500 shrink-0">
+          <div className="flex shrink-0 flex-col border-r border-gray-500 dark:border-gray-600 dark:bg-gray-950/50">
             {displayOrder.map((strIdx) => {
               const f = frets[strIdx];
               const isMuted = f === 'x';
               const isOpen  = f === 0;
               return (
                 <div key={strIdx} className="w-8 h-10 flex items-center justify-center gap-0.5">
-                  <span className="text-[10px] text-gray-400 font-mono w-3 text-right">
+                  <span className="w-3 text-right font-mono text-[10px] text-gray-500 dark:text-gray-400">
                     {isMuted ? '×' : isOpen ? 'o' : ''}
                   </span>
-                  <span className="text-[10px] text-gray-400 font-mono w-3 text-center">
+                  <span className="w-3 text-center font-mono text-[10px] text-gray-500 dark:text-gray-400">
                     {STRING_NAMES[strIdx]}
                   </span>
                 </div>
@@ -224,7 +227,13 @@ export default function ChordDiagram({
           </div>
 
           {/* Nut */}
-          <div className={`self-stretch ${showNut ? 'w-[4px] bg-gray-700' : 'w-[2px] bg-gray-500'}`} />
+          <div
+            className={`self-stretch ${
+              showNut
+                ? 'w-[4px] bg-gray-700 dark:bg-stone-500'
+                : 'w-[2px] bg-gray-500 dark:bg-stone-600'
+            }`}
+          />
 
           {/* Fret columns */}
           {Array.from({ length: numCols }).map((_, fretIdx) => {
@@ -245,7 +254,7 @@ export default function ChordDiagram({
                     const dotFillClass = hasDot
                       ? dotHasScaleText && isDiatonicForDot
                         ? dotClassForLabel(String(scaleOnDot), true)
-                        : 'bg-gray-500 text-white'
+                        : 'bg-gray-500 text-white dark:bg-gray-600'
                       : '';
                     const dotText = dotHasScaleText ? String(scaleOnDot) : '';
 
@@ -260,7 +269,7 @@ export default function ChordDiagram({
                         onMouseLeave={() => setHoverCell(null)}
                       >
                         {/* Horizontal string line */}
-                        <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-[2px] bg-gray-400" />
+                        <div className="absolute inset-x-0 top-1/2 h-[2px] -translate-y-1/2 bg-gray-400 dark:bg-stone-600" />
                         {/* Finger dot */}
                         {hasDot && (
                           <span className={`relative z-10 flex items-center justify-center w-6 h-6 rounded-full text-[10px] font-bold ${dotFillClass}`}>
@@ -273,7 +282,7 @@ export default function ChordDiagram({
                             className={`relative z-10 flex items-center justify-center w-6 h-6 rounded-full text-[10px] font-bold ring-1 ring-inset ring-white/50 ${
                               hoverPreview.inScale
                                 ? `opacity-45 ${dotClassForLabel(hoverPreview.label, true)}`
-                                : 'opacity-50 bg-gray-500 text-gray-100'
+                                : 'bg-gray-500 text-gray-100 opacity-50 dark:bg-gray-600'
                             }`}
                           >
                             {hoverPreview.label}
@@ -284,17 +293,18 @@ export default function ChordDiagram({
                   })}
                 </div>
                 {/* Fret wire */}
-                <div className="w-[2px] self-stretch bg-gray-500" />
+                <div className="w-[2px] self-stretch bg-gray-500 dark:bg-stone-600" />
               </div>
             );
           })}
 
           {/* Chord-relative degrees (1, b3, 5, …) */}
-          <div className="flex flex-col border-l border-gray-300 shrink-0 bg-amber-50">
+          <div className="flex shrink-0 flex-col border-l border-gray-300 bg-amber-50 dark:border-stone-600 dark:bg-gray-900/70">
             {displayOrder.map((strIdx) => {
               const chLabel = chordLabels[strIdx] ?? null;
               const colorClass = chLabel
-                ? (DEGREE_COLORS[chLabel as DegreeColorKey] ?? 'bg-gray-200 text-gray-600')
+                ? (DEGREE_COLORS[chLabel as DegreeColorKey] ??
+                    'bg-gray-200 text-gray-600 dark:bg-gray-700 dark:text-gray-200')
                 : '';
               return (
                 <div key={strIdx} className="w-8 h-10 flex items-center justify-center">
@@ -310,12 +320,14 @@ export default function ChordDiagram({
         </div>
 
         {/* Fret number row */}
-        <div className="flex border-t border-gray-300 bg-amber-100">
+        <div className="flex border-t border-gray-300 bg-amber-100 dark:border-stone-600 dark:bg-stone-900/95">
           <div className="w-8 shrink-0" />
           <div className={showNut ? 'w-[4px]' : 'w-[2px]'} />
           {Array.from({ length: numCols }).map((_, i) => (
             <div key={i} className="flex items-center">
-              <div className={`${cellW} text-center text-[10px] py-1 font-mono text-gray-400`}>
+              <div
+                className={`${cellW} py-1 text-center font-mono text-[10px] text-gray-500 dark:text-gray-400`}
+              >
                 {colLabel(i)}
               </div>
               <div className="w-[2px]" />

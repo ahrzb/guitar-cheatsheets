@@ -151,7 +151,9 @@ export default function TonicSearchCombobox({
           className={
             `w-full border border-stone-200/90 bg-white text-stone-900 placeholder:text-stone-500
             shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-shadow
-            focus:border-stone-400 focus:outline-none focus:ring-stone-900/15 ` +
+            focus:border-stone-400 focus:outline-none focus:ring-stone-900/15
+            dark:border-stone-600 dark:bg-gray-900 dark:text-stone-100 dark:placeholder:text-stone-500
+            dark:focus:border-stone-500 dark:focus:ring-stone-100/20 dark:hover:border-stone-500 ` +
             ringOff +
             ` hover:border-stone-300 ` +
             inputRound +
@@ -160,7 +162,7 @@ export default function TonicSearchCombobox({
           }
         />
         <span
-          className={`pointer-events-none absolute top-1/2 -translate-y-1/2 font-medium text-stone-400 ${iconRight}`}
+          className={`pointer-events-none absolute top-1/2 -translate-y-1/2 font-medium text-stone-400 dark:text-stone-500 ${iconRight}`}
           aria-hidden
         >
           ⌕
@@ -174,7 +176,7 @@ export default function TonicSearchCombobox({
           className={`absolute z-30 mt-0.5 ${listMaxH} min-w-full w-max overflow-auto border border-stone-200 bg-white ${compact ? 'py-0.5' : 'py-1'} shadow-md shadow-stone-900/10 ${listRound}`}
         >
           {filtered.length === 0 && (
-            <li className={`${emptyPad} text-stone-500`}>No notes match “{query.trim()}”.</li>
+            <li className={`${emptyPad} text-stone-500 dark:text-stone-400`}>No notes match “{query.trim()}”.</li>
           )}
           {filtered.map((opt: TonicOption, i: number) => (
             <li key={opt.value} className="list-none">
@@ -184,7 +186,7 @@ export default function TonicSearchCombobox({
                 aria-selected={value === opt.value}
                 className={`
                   flex w-full text-left font-mono font-semibold transition-colors ${rowPad}
-                  ${i === highlight ? 'bg-stone-100 text-stone-900' : 'text-stone-800 hover:bg-stone-50'}
+                  ${i === highlight ? 'bg-stone-100 text-stone-900 dark:bg-gray-800 dark:text-stone-100' : 'text-stone-800 hover:bg-stone-50 dark:text-stone-200 dark:hover:bg-gray-800/80'}
                 `}
                 onMouseEnter={() => setHighlight(i)}
                 onMouseDown={(e) => e.preventDefault()}

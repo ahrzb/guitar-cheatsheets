@@ -42,7 +42,7 @@ export default function TwoStringPatternGrid({
       {showTitles && sectionHeading && (
         <h3
           id={sectionHeadingId}
-          className="text-sm font-semibold text-gray-600 uppercase tracking-wide mb-3"
+          className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-600 dark:text-gray-300"
         >
           {sectionHeading}
         </h3>
@@ -53,10 +53,10 @@ export default function TwoStringPatternGrid({
           className={`grid w-full max-w-full gap-x-4 gap-y-6 items-start md:gap-x-8 ${gridCols}`}
         >
           {showTitles && <div />}
-          <div className="text-sm font-semibold text-gray-500 uppercase tracking-wide min-w-0">
+          <div className="min-w-0 text-sm font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
             Standard ({stringInterval}st)
           </div>
-          <div className="text-sm font-semibold text-gray-500 uppercase tracking-wide min-w-0">
+          <div className="min-w-0 text-sm font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
             G–B Warp (4st)
           </div>
 
@@ -99,10 +99,10 @@ export default function TwoStringPatternGrid({
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-2 mt-6 text-xs text-gray-500 items-center">
-        <span className="font-semibold text-gray-600">Legend:</span>
+      <div className="mt-6 flex flex-wrap items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
+        <span className="font-semibold text-gray-600 dark:text-gray-300">Legend:</span>
         {displayRootPitchClass != null && (
-          <span className="w-full sm:w-auto text-gray-400 mb-1 sm:mb-0 basis-full sm:basis-auto">
+          <span className="mb-1 w-full basis-full text-gray-400 sm:mb-0 sm:w-auto sm:basis-auto dark:text-gray-500">
             2-string boxes: note names use tonic {PITCH_CLASS_NAMES[displayRootPitchClass]} · hover for degree
           </span>
         )}

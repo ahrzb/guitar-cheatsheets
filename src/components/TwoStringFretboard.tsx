@@ -114,14 +114,14 @@ function NoteCell({ cell, displayRootPitchClass = null }: NoteCellProps) {
 
   return (
     <div className="relative flex min-h-[3.5rem] h-14 w-full min-w-0 items-center justify-center">
-      <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-[2px] bg-gray-400" />
+      <div className="absolute inset-x-0 top-1/2 h-[2px] -translate-y-1/2 bg-gray-400 dark:bg-gray-600" />
       {inner}
     </div>
   );
 }
 
 function FretDivider() {
-  return <div className="w-[2px] self-stretch bg-gray-500" />;
+  return <div className="w-[2px] self-stretch bg-gray-500 dark:bg-gray-600" />;
 }
 
 // ---------------------------------------------------------------------------
@@ -205,17 +205,17 @@ export default function TwoStringFretboard({
         return (
           <div key={pi} className="w-full min-w-0">
             {name ? (
-              <h3 className="text-base font-semibold text-gray-700 mb-2">{name}</h3>
+              <h3 className="mb-2 text-base font-semibold text-gray-700 dark:text-gray-200">{name}</h3>
             ) : null}
 
             {/* Fretboard — width matches grid cell (flex-1 columns share space evenly) */}
-            <div className="flex w-full min-w-0 flex-col border border-gray-400 rounded overflow-hidden bg-amber-50">
+            <div className="flex w-full min-w-0 flex-col overflow-hidden rounded border border-gray-400 bg-amber-50 dark:border-gray-600 dark:bg-gray-900/80">
               <div className="flex w-full min-w-0">
                 {/* String labels */}
-                <div className="flex shrink-0 flex-col border-r border-gray-500">
+                <div className="flex shrink-0 flex-col border-r border-gray-500 dark:border-gray-600">
                   {[0, 1].map(si => (
-                    <div key={si} className={`flex h-14 w-8 items-center justify-center font-mono text-xs text-gray-400
-                      ${si === 0 ? `border-b ${showWarp ? 'border-red-500 border-b-2' : 'border-gray-400'}` : ''}`}>
+                    <div key={si} className={`flex h-14 w-8 items-center justify-center font-mono text-xs text-gray-400 dark:text-gray-500
+                      ${si === 0 ? `border-b ${showWarp ? 'border-red-500 border-b-2 dark:border-red-400' : 'border-gray-400 dark:border-gray-600'}` : ''}`}>
                       {si + 1}
                     </div>
                   ))}
@@ -232,7 +232,7 @@ export default function TwoStringFretboard({
                           cell={fi !== undefined ? (row0[fi] ?? '.') : '.'}
                           displayRootPitchClass={displayRootPitchClass}
                         />
-                        <div className={`h-[2px] ${showWarp ? 'bg-red-500' : 'bg-gray-400'}`} />
+                        <div className={`h-[2px] ${showWarp ? 'bg-red-500 dark:bg-red-400' : 'bg-gray-400 dark:bg-gray-600'}`} />
                         <NoteCell
                           cell={fi !== undefined ? (row1[fi] ?? '.') : '.'}
                           displayRootPitchClass={displayRootPitchClass}
@@ -246,12 +246,12 @@ export default function TwoStringFretboard({
               </div>
 
               {/* Fret numbers row */}
-              <div className="flex w-full min-w-0 border-t border-gray-300 bg-amber-100">
+              <div className="flex w-full min-w-0 border-t border-gray-300 bg-amber-100 dark:border-gray-600 dark:bg-gray-800/90">
                 <div className="w-8 shrink-0" />
                 {visRange.map((fret) => (
                   <div key={fret} className="flex min-w-0 flex-1 items-stretch">
                     <FretDivider />
-                    <div className="flex min-w-0 flex-1 items-center justify-center px-0.5 py-1 text-center font-mono text-xs text-gray-400">
+                    <div className="flex min-w-0 flex-1 items-center justify-center px-0.5 py-1 text-center font-mono text-xs text-gray-400 dark:text-gray-500">
                       {fretLabel(fret)}
                     </div>
                   </div>
@@ -264,7 +264,7 @@ export default function TwoStringFretboard({
             {showValidation && errors.length > 0 && (
               <div className="mt-2 space-y-1">
                 {errors.map((e, i) => (
-                  <p key={i} className="text-xs text-red-500 flex items-center gap-1">
+                  <p key={i} className="flex items-center gap-1 text-xs text-red-500 dark:text-red-400">
                     <span>⚠</span> {e.message}
                   </p>
                 ))}
@@ -275,8 +275,8 @@ export default function TwoStringFretboard({
       })}
 
       {/* Legend */}
-      {showLegend && <div className="flex flex-wrap gap-2 mt-4 text-xs text-gray-500 items-center">
-        <span className="font-semibold text-gray-600">Legend:</span>
+      {showLegend && <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
+        <span className="font-semibold text-gray-600 dark:text-gray-300">Legend:</span>
         <span className="flex items-center gap-1">
           <span className="inline-block w-5 h-5 rounded-full bg-amber-500" />
           root (1)

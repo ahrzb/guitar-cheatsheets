@@ -175,7 +175,7 @@ export default function SevenStringScaleFretboard({
         y1={yTop}
         x2={x}
         y2={yBot}
-        stroke="#78716c"
+        className="stroke-stone-500 dark:stroke-stone-600"
         strokeWidth={1.25}
       />,
     );
@@ -188,7 +188,7 @@ export default function SevenStringScaleFretboard({
       y1={y}
       x2={rightEdgeX + 8}
       y2={y}
-      stroke="#d6d3d1"
+      className="stroke-stone-300 dark:stroke-stone-600"
       strokeWidth={1.5}
     />
   ));
@@ -199,7 +199,7 @@ export default function SevenStringScaleFretboard({
       y1={yTop}
       x2={nutX}
       y2={yBot}
-      stroke="#44403c"
+      className="stroke-stone-700 dark:stroke-stone-500"
       strokeWidth={5}
       strokeLinecap="round"
     />
@@ -211,7 +211,7 @@ export default function SevenStringScaleFretboard({
       y1={yTop}
       x2={rightEdgeX}
       y2={yBot}
-      stroke="#78716c"
+      className="stroke-stone-500 dark:stroke-stone-600"
       strokeWidth={1.25}
     />
   );
@@ -220,7 +220,7 @@ export default function SevenStringScaleFretboard({
     <div className="w-full min-w-0 max-w-full [contain:inline-size]">
       {/* Aspect box fixes flex overflow: SVG width:100% + height:auto often ignores parent width. */}
       <div
-        className="relative w-full min-w-0 max-w-full overflow-hidden rounded-lg border border-stone-300 bg-amber-50"
+        className="relative w-full min-w-0 max-w-full overflow-hidden rounded-lg border border-stone-300 bg-amber-50 dark:border-stone-600 dark:bg-gray-900/60"
         style={{ aspectRatio: `${vbW} / ${vbH}` }}
       >
         <svg
@@ -232,7 +232,13 @@ export default function SevenStringScaleFretboard({
           role="img"
           aria-label="Seven-string fretboard with scale tones"
         >
-          <rect x={0} y={0} width={vbW} height={vbH} fill="#fffbeb" />
+          <rect
+            x={0}
+            y={0}
+            width={vbW}
+            height={vbH}
+            className="fill-amber-50 dark:fill-gray-950"
+          />
           {stringLines}
           {nut}
           {fretLines}
@@ -246,8 +252,7 @@ export default function SevenStringScaleFretboard({
               y={ys[s]!}
               textAnchor="end"
               dominantBaseline="central"
-              fill="#78716c"
-              className="text-[11px] font-mono font-semibold"
+              className="fill-stone-500 text-[11px] font-mono font-semibold dark:fill-stone-400"
             >
               {name}
             </text>
@@ -258,8 +263,7 @@ export default function SevenStringScaleFretboard({
               x={cellCenterX(fret)}
               y={bottomY - 4}
               textAnchor="middle"
-              fill="#a8a29e"
-              className="text-[10px] font-mono"
+              className="fill-stone-400 text-[10px] font-mono dark:fill-stone-500"
             >
               {fret}
             </text>
