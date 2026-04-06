@@ -13,45 +13,12 @@
 // string[1] = lower-pitched string (drawn on bottom)
 // Validation: at each fret, semitone(string[0]) - semitone(string[1]) ≡ stringInterval (mod 12)
 
+import { DEGREE_COLORS, DEGREE_SEMITONES } from '../utils/musicDegrees';
+import { noteNameForDegree } from '../utils/noteLabel';
+
 // ---------------------------------------------------------------------------
 // Music theory helpers
 // ---------------------------------------------------------------------------
-
-const DEGREE_SEMITONES = {
-  '1':  0,
-  'b2': 1,  '#1': 1,
-  '2':  2,
-  'b3': 3,  '#2': 3,
-  '3':  4,
-  '4':  5,
-  'b5': 6,  '#4': 6,
-  '5':  7,
-  'b6': 8,  '#5': 8,
-  '6':  9,
-  'b7': 10, '#6': 10,
-  '7':  11,
-};
-
-// Color per scale degree (Tailwind bg + text classes)
-const DEGREE_COLORS = {
-  '1':  'bg-amber-500   text-white',
-  'b2': 'bg-pink-500    text-white',
-  '#1': 'bg-pink-500    text-white',
-  '2':  'bg-teal-500    text-white',
-  'b3': 'bg-green-600   text-white',
-  '#2': 'bg-green-600   text-white',
-  '3':  'bg-emerald-400 text-white',
-  '4':  'bg-orange-500  text-white',
-  'b5': 'bg-red-500     text-white',
-  '#4': 'bg-red-500     text-white',
-  '5':  'bg-blue-500    text-white',
-  'b6': 'bg-indigo-400  text-white',
-  '#5': 'bg-indigo-400  text-white',
-  '6':  'bg-cyan-500    text-white',
-  'b7': 'bg-purple-500  text-white',
-  '#6': 'bg-purple-500  text-white',
-  '7':  'bg-rose-600    text-white',
-};
 
 function parseDegree(cell) {
   if (!cell || cell === '.') return null;
@@ -98,29 +65,42 @@ function validate(strings, stringInterval) {
 // Sub-components
 // ---------------------------------------------------------------------------
 
-function NoteCell({ cell }) {
+function NoteCell({ cell, displayRootPitchClass = null }) {
   const parsed = parseDegree(cell);
 
   let inner = null;
   if (parsed) {
     const { degree, isContext } = parsed;
     const colorClass = DEGREE_COLORS[degree] ?? 'bg-gray-400 text-white';
+    const note =
+      displayRootPitchClass != null ? noteNameForDegree(displayRootPitchClass, degree) : null;
+    const mainLabel = note ?? degree;
+    const titleHint =
+      displayRootPitchClass != null && note
+        ? `${degree} → ${note}`
+        : isContext
+          ? 'context note (outside pattern)'
+          : undefined;
+
     inner = isContext ? (
       <span
-        className="relative z-10 flex items-center justify-center w-9 h-9 rounded-full border-2 border-dashed text-xs font-semibold border-gray-400 text-gray-400"
-        title="context note (outside pattern)"
+        className="relative z-10 flex items-center justify-center min-w-[2.25rem] h-9 px-0.5 rounded-full border-2 border-dashed text-[0.65rem] font-semibold border-gray-400 text-gray-400"
+        title={titleHint ?? 'context note (outside pattern)'}
       >
-        {degree}
+        {mainLabel}
       </span>
     ) : (
-      <span className={`relative z-10 flex items-center justify-center w-9 h-9 rounded-full text-xs font-bold ${colorClass}`}>
-        {degree}
+      <span
+        className={`relative z-10 flex items-center justify-center min-w-[2.25rem] h-9 px-0.5 rounded-full text-[0.65rem] font-bold ${colorClass}`}
+        title={titleHint}
+      >
+        {mainLabel}
       </span>
     );
   }
 
   return (
-    <div className="relative flex items-center justify-center w-14 h-14">
+    <div className="relative flex min-h-[3.5rem] h-14 w-full min-w-0 items-center justify-center">
       <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-[2px] bg-gray-400" />
       {inner}
     </div>
@@ -149,9 +129,11 @@ export default function TwoStringFretboard({
   showLegend = true,
   minFret = null,
   maxFret = null,
+  /** When set (0–11), cells show pitch names for that tonic; otherwise scale degrees. */
+  displayRootPitchClass = null,
 }) {
   return (
-    <div className="space-y-10">
+    <div className="w-full min-w-0 space-y-10">
       {patterns.map((pattern, pi) => {
         const { name, strings, showWarp = false,
           minFret: patMinFret = minFret,
@@ -186,17 +168,18 @@ export default function TwoStringFretboard({
         };
 
         return (
-          <div key={pi}>
-            {/* Pattern name */}
-            <h3 className="text-base font-semibold text-gray-700 mb-2">{name}</h3>
+          <div key={pi} className="w-full min-w-0">
+            {name ? (
+              <h3 className="text-base font-semibold text-gray-700 mb-2">{name}</h3>
+            ) : null}
 
-            {/* Fretboard */}
-            <div className="inline-flex flex-col border border-gray-400 rounded overflow-hidden bg-amber-50">
-              <div className="flex">
+            {/* Fretboard — width matches grid cell (flex-1 columns share space evenly) */}
+            <div className="flex w-full min-w-0 flex-col border border-gray-400 rounded overflow-hidden bg-amber-50">
+              <div className="flex w-full min-w-0">
                 {/* String labels */}
-                <div className="flex flex-col border-r border-gray-500 shrink-0">
+                <div className="flex shrink-0 flex-col border-r border-gray-500">
                   {[0, 1].map(si => (
-                    <div key={si} className={`w-8 h-14 flex items-center justify-center text-xs text-gray-400 font-mono
+                    <div key={si} className={`flex h-14 w-8 items-center justify-center font-mono text-xs text-gray-400
                       ${si === 0 ? `border-b ${showWarp ? 'border-red-500 border-b-2' : 'border-gray-400'}` : ''}`}>
                       {si + 1}
                     </div>
@@ -207,32 +190,38 @@ export default function TwoStringFretboard({
                 {visRange.map((fret) => {
                   const fi = patternByFret[fret];
                   return (
-                    <div key={fret} className="flex items-stretch">
+                    <div key={fret} className="flex min-w-0 flex-1 items-stretch">
                       <FretDivider />
-                      <div className="flex flex-col">
-                        <NoteCell cell={fi !== undefined ? strings[0][fi] : '.'} />
+                      <div className="flex min-w-0 flex-1 flex-col">
+                        <NoteCell
+                          cell={fi !== undefined ? strings[0][fi] : '.'}
+                          displayRootPitchClass={displayRootPitchClass}
+                        />
                         <div className={`h-[2px] ${showWarp ? 'bg-red-500' : 'bg-gray-400'}`} />
-                        <NoteCell cell={fi !== undefined ? strings[1][fi] : '.'} />
+                        <NoteCell
+                          cell={fi !== undefined ? strings[1][fi] : '.'}
+                          displayRootPitchClass={displayRootPitchClass}
+                        />
                       </div>
                     </div>
                   );
                 })}
 
-                {/* Trailing fret line */}
                 <FretDivider />
               </div>
 
               {/* Fret numbers row */}
-              <div className="flex border-t border-gray-300 bg-amber-100">
+              <div className="flex w-full min-w-0 border-t border-gray-300 bg-amber-100">
                 <div className="w-8 shrink-0" />
                 {visRange.map((fret) => (
-                  <div key={fret} className="flex items-center">
-                    <div className="w-[2px]" />
-                    <div className="w-14 text-center text-xs py-1 font-mono text-gray-400">
+                  <div key={fret} className="flex min-w-0 flex-1 items-stretch">
+                    <FretDivider />
+                    <div className="flex min-w-0 flex-1 items-center justify-center px-0.5 py-1 text-center font-mono text-xs text-gray-400">
                       {fretLabel(fret)}
                     </div>
                   </div>
                 ))}
+                <FretDivider />
               </div>
             </div>
 
