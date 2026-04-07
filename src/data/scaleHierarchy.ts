@@ -456,3 +456,6 @@ export function getFlatScaleOptions(): FlatScaleOption[] {
 
   return ordered;
 }
+
+/** Single shared list for scale pickers (Scales page, Triads reference strip, tests). */
+export const FLAT_SCALE_OPTIONS: FlatScaleOption[] = getFlatScaleOptions();

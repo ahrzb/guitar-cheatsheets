@@ -1,17 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { ROOT_NOTE_OPTIONS } from '../utils/noteLabel';
-
-function normalizeQuery(s: string) {
-  return s.trim().toLowerCase();
-}
+import { haystackMatchesEveryWord } from '../utils/tokenizedSearch';
 
 type TonicOption = { value: number; label: string; searchText: string };
 
 function optionMatches(option: TonicOption, queryRaw: string) {
-  const q = normalizeQuery(queryRaw);
-  if (!q) return true;
-  const words = q.split(/\s+/).filter(Boolean);
-  return words.every((w) => option.searchText.includes(w));
+  return haystackMatchesEveryWord(option.searchText, queryRaw);
 }
 
 const NOTE_OPTIONS: TonicOption[] = ROOT_NOTE_OPTIONS.map(({ value, label }) => ({

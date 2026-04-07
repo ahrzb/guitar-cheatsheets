@@ -1,15 +1,12 @@
 import type { FlatScaleOption } from '../data/scaleHierarchy';
+import { haystackMatchesEveryWord } from './tokenizedSearch';
 
-export function normalizeScaleSearchQuery(s: string) {
-  return s.trim().toLowerCase();
-}
+/** @deprecated Use `normalizeTokenizedQuery` from `./tokenizedSearch` */
+export { normalizeTokenizedQuery as normalizeScaleSearchQuery } from './tokenizedSearch';
 
 /** Every word in query must appear somewhere in option.searchText. */
 export function scaleSearchOptionMatches(option: FlatScaleOption, queryRaw: string) {
-  const q = normalizeScaleSearchQuery(queryRaw);
-  if (!q) return true;
-  const words = q.split(/\s+/).filter(Boolean);
-  return words.every((w) => option.searchText.includes(w));
+  return haystackMatchesEveryWord(option.searchText, queryRaw);
 }
 
 export function filterFlatScaleOptions(options: FlatScaleOption[], queryRaw: string) {

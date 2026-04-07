@@ -1,9 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { DEGREE_COLORS } from '../utils/musicDegrees';
-
-function normalizeQuery(s: string) {
-  return s.trim().toLowerCase();
-}
+import { haystackMatchesEveryWord } from '../utils/tokenizedSearch';
 
 type BassOnAOption = {
   value: number | null;
@@ -29,10 +26,7 @@ function buildOptions(degrees: readonly string[]): BassOnAOption[] {
 }
 
 function optionMatches(option: BassOnAOption, queryRaw: string) {
-  const q = normalizeQuery(queryRaw);
-  if (!q) return true;
-  const words = q.split(/\s+/).filter(Boolean);
-  return words.every((w) => option.searchText.includes(w));
+  return haystackMatchesEveryWord(option.searchText, queryRaw);
 }
 
 function dotPaletteClasses(degreeHint?: string | null) {

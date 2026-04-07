@@ -7,10 +7,10 @@ import SevenStringScaleFretboard from '../components/SevenStringScaleFretboard';
 import TwoStringPatternGrid from '../components/TwoStringPatternGrid';
 import {
   DEFAULT_PICKER,
+  FLAT_SCALE_OPTIONS,
   catalogKeyForActiveSteps,
   degreeSetsFromCatalogScale,
   findScale,
-  getFlatScaleOptions,
   parsePickerKey,
 } from '../data/scaleHierarchy';
 import {
@@ -23,8 +23,6 @@ import {
 } from '../utils/scalePatternRelabel';
 import { rotateIntervalSetWithActive, rotateScaleMode } from '../utils/rotateScaleMode';
 import { degreeLabelForSemitone } from '../utils/chromaticDegreeLabels';
-
-const FLAT_SCALE_OPTIONS = getFlatScaleOptions();
 
 function buildOverview(
   activeSet: Set<number>,

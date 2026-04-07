@@ -56,6 +56,25 @@ export const DEGREE_COLORS: Record<string, string> = {
   '7': 'bg-rose-600 text-white',
 };
 
+/**
+ * Letter note names on chord diagram RHS (e.g. A minor spelling). Merged with degree symbols in
+ * `CHORD_DIAGRAM_LABEL_COLORS` for ChordDiagram / ShapeFilterFretboard.
+ */
+export const NOTE_NAME_LABEL_COLORS: Record<string, string> = {
+  A: 'bg-amber-500 text-white',
+  B: 'bg-teal-500 text-white',
+  C: 'bg-green-600 text-white',
+  D: 'bg-orange-500 text-white',
+  E: 'bg-blue-500 text-white',
+  F: 'bg-indigo-400 text-white',
+  G: 'bg-purple-500 text-white',
+};
+
+export const CHORD_DIAGRAM_LABEL_COLORS: Record<string, string> = {
+  ...DEGREE_COLORS,
+  ...NOTE_NAME_LABEL_COLORS,
+};
+
 /** Solid fills for SVG (matches DEGREE_COLORS). */
 export const DEGREE_HEX: Record<string, string> = {
   '1': '#f59e0b',

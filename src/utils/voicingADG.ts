@@ -2,7 +2,7 @@
  * A·D·G voicing on standard tuning (linear offsets from open A): A=0, D=5, G=10.
  */
 
-const OPEN = Object.freeze({ A: 0, D: 5, G: 10 });
+import { ADG_SEMITONE_OFFSET_FROM_OPEN_A as OPEN } from './standardGuitarTuning';
 
 export type Tone = { semitones: number; label: string };
 

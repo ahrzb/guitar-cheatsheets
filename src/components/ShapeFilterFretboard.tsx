@@ -1,54 +1,13 @@
 import { useMemo, useState } from 'react';
+import { chromaticDegreeLabelFromTonicPc } from '../utils/chromaticDegreeLabels';
+import { CHORD_DIAGRAM_LABEL_COLORS } from '../utils/musicDegrees';
+import { STR_OFFSET_SEMITONES_FROM_A } from '../utils/standardGuitarTuning';
 import { shapeGridAnchorCol, shapeGridWidth } from '../utils/shapeFilterADG';
 
 // Match ChordDiagram: rows = high string → low string
 const ALL_STRINGS_TOP_DOWN = [5, 4, 3, 2, 1, 0];
 const STRING_NAMES = ['E', 'A', 'D', 'G', 'B', 'e'];
 const ADG_STRINGS = [1, 2, 3];
-
-// Same palette as ChordDiagram / TwoStringFretboard
-const DEGREE_COLORS = {
-  '1': 'bg-amber-500   text-white',
-  'b2': 'bg-pink-500    text-white',
-  '2': 'bg-teal-500    text-white',
-  '#2': 'bg-green-600   text-white',
-  'b3': 'bg-green-600   text-white',
-  '3': 'bg-emerald-400 text-white',
-  '4': 'bg-orange-500  text-white',
-  'b5': 'bg-red-500     text-white',
-  '#4': 'bg-violet-500  text-white',
-  '#5': 'bg-indigo-400  text-white',
-  '5': 'bg-blue-500    text-white',
-  'b6': 'bg-indigo-400  text-white',
-  '6': 'bg-cyan-500    text-white',
-  'b7': 'bg-purple-500  text-white',
-  '7': 'bg-rose-600    text-white',
-  'A': 'bg-amber-500   text-white',
-  'B': 'bg-teal-500    text-white',
-  'C': 'bg-green-600   text-white',
-  'D': 'bg-orange-500  text-white',
-  'E': 'bg-blue-500    text-white',
-  'F': 'bg-indigo-400  text-white',
-  'G': 'bg-purple-500  text-white',
-};
-
-// Semitones above A string (index 1) at the same fret — same as ChordDiagram
-const STR_OFFSET_FROM_A = [-5, 0, 5, 10, 14, 19];
-
-const CHROMATIC_DEGREE_FROM_TONIC = [
-  '1',
-  'b2',
-  '2',
-  'b3',
-  '3',
-  '4',
-  'b5',
-  '5',
-  'b6',
-  '6',
-  'b7',
-  '7',
-];
 
 type ScaleMode = { intervals: number[]; degrees: string[] };
 export type ShapeFilterCols = [number, number | null, number | null];
@@ -60,12 +19,6 @@ type ShapeFilterFretboardProps = {
   scaleMode?: ScaleMode | null;
   scalePreviewDegreeOnA?: number | null;
 };
-
-const DEGREE_BG = DEGREE_COLORS as Record<string, string>;
-
-function chromaticLabelFromTonic(pc: number): string {
-  return CHROMATIC_DEGREE_FROM_TONIC[((pc % 12) + 12) % 12] ?? '1';
-}
 
 /**
  * Pitch class at string strIdx and grid column col, given scale degree `degOnA` on A at anchor.
@@ -79,26 +32,26 @@ function scaleLabelAtCell(
 ): { label: string; inScale: boolean } {
   const aPc = mode.intervals[degOnA];
   if (aPc === undefined) return { label: '?', inScale: false };
-  const strOff = STR_OFFSET_FROM_A[strIdx];
+  const strOff = STR_OFFSET_SEMITONES_FROM_A[strIdx];
   if (strOff === undefined) return { label: '?', inScale: false };
   const delta = col - anchorCol;
   const pc = (aPc + strOff + delta + 120) % 12;
   const ix = mode.intervals.indexOf(pc);
   if (ix !== -1) {
     const deg = mode.degrees[ix];
-    if (deg === undefined) return { label: chromaticLabelFromTonic(pc), inScale: false };
+    if (deg === undefined) return { label: chromaticDegreeLabelFromTonicPc(pc), inScale: false };
     return { label: deg, inScale: true };
   }
-  return { label: chromaticLabelFromTonic(pc), inScale: false };
+  return { label: chromaticDegreeLabelFromTonicPc(pc), inScale: false };
 }
 
 /** When no mode is selected: bass at anchor = movable 1; degrees are intervals from that pitch. */
 function movableBassLabelAtCell(strIdx: number, col: number, anchorCol: number) {
-  const strOff = STR_OFFSET_FROM_A[strIdx];
+  const strOff = STR_OFFSET_SEMITONES_FROM_A[strIdx];
   if (strOff === undefined) return { label: '?', inScale: true };
   const delta = col - anchorCol;
   const pc = (strOff + delta + 120) % 12;
-  return { label: chromaticLabelFromTonic(pc), inScale: true };
+  return { label: chromaticDegreeLabelFromTonicPc(pc), inScale: true };
 }
 
 const displayOrder = ALL_STRINGS_TOP_DOWN.filter((i) => ADG_STRINGS.includes(i));
@@ -194,7 +147,7 @@ export default function ShapeFilterFretboard({
 
   function dotFillClass(entry: { label: string; inScale: boolean }) {
     return entry.inScale
-      ? DEGREE_BG[entry.label] ?? 'bg-gray-500 text-white dark:bg-gray-600'
+      ? CHORD_DIAGRAM_LABEL_COLORS[entry.label] ?? 'bg-gray-500 text-white dark:bg-gray-600'
       : 'bg-gray-500 text-white dark:bg-gray-600';
   }
 
@@ -289,7 +242,7 @@ export default function ShapeFilterFretboard({
                             <span
                               className={`relative z-10 flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-bold ring-1 ring-inset ring-white/50 ${
                                 hoverPreview.inScale
-                                  ? `opacity-45 ${DEGREE_BG[hoverPreview.label] ?? 'bg-gray-400 text-white'}`
+                                  ? `opacity-45 ${CHORD_DIAGRAM_LABEL_COLORS[hoverPreview.label] ?? 'bg-gray-400 text-white'}`
                                   : 'bg-gray-500 text-gray-100 opacity-50 dark:bg-gray-600'
                               }`}
                             >
@@ -314,7 +267,7 @@ export default function ShapeFilterFretboard({
                 return <div key={strIdx} className="flex h-10 w-8 items-center justify-center" />;
               }
               const colorClass = entry.inScale
-                ? DEGREE_BG[entry.label] ?? 'bg-gray-200 text-gray-600 dark:bg-gray-700 dark:text-gray-200'
+                ? CHORD_DIAGRAM_LABEL_COLORS[entry.label] ?? 'bg-gray-200 text-gray-600 dark:bg-gray-700 dark:text-gray-200'
                 : 'bg-gray-500 text-gray-100 dark:bg-gray-600';
               return (
                 <div key={strIdx} className="flex h-10 w-8 items-center justify-center">

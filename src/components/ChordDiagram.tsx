@@ -1,5 +1,9 @@
 import { useState } from 'react';
 import type { ChordDiagramChord, HoverMode } from '../types/chordDiagram';
+import { CHORD_DIAGRAM_LABEL_COLORS } from '../utils/musicDegrees';
+import { STR_OFFSET_SEMITONES_FROM_A } from '../utils/standardGuitarTuning';
+import { chromaticDegreeLabelFromTonicPc } from '../utils/chromaticDegreeLabels';
+import { semitonesForChordDegreeLabel } from '../utils/triadDiatonic';
 // ChordDiagram — horizontal chord chart styled to match TwoStringFretboard
 // Strings as rows (high e → low E), frets as columns.
 //
@@ -15,65 +19,8 @@ import type { ChordDiagramChord, HoverMode } from '../types/chordDiagram';
 //   relativeFrets : if true, show fret labels as 0,1,2,3… instead of absolute
 //   centered      : if true, anchor on A string (idx 1) at col 0; left = negative, right = positive
 
-// Same degree colors as TwoStringFretboard
-const DEGREE_COLORS = {
-  '1':  'bg-amber-500   text-white',
-  'b2': 'bg-pink-500    text-white',
-  '2':  'bg-teal-500    text-white',
-  '#2': 'bg-green-600   text-white',
-  'b3': 'bg-green-600   text-white',
-  '3':  'bg-emerald-400 text-white',
-  '4':  'bg-orange-500  text-white',
-  'b5': 'bg-red-500     text-white',
-  '#4': 'bg-violet-500  text-white',
-  '#5': 'bg-indigo-400  text-white',
-  '5':  'bg-blue-500    text-white',
-  'b6': 'bg-indigo-400  text-white',
-  '6':  'bg-cyan-500    text-white',
-  'b7': 'bg-purple-500  text-white',
-  '7':  'bg-rose-600    text-white',
-  // Note names (A minor: A=1 B=2 C=b3 D=4 E=5 F=b6 G=b7)
-  'A':  'bg-amber-500   text-white',
-  'B':  'bg-teal-500    text-white',
-  'C':  'bg-green-600   text-white',
-  'D':  'bg-orange-500  text-white',
-  'E':  'bg-blue-500    text-white',
-  'F':  'bg-indigo-400  text-white',
-  'G':  'bg-purple-500  text-white',
-};
-
 const STRING_NAMES = ['E', 'A', 'D', 'G', 'B', 'e'];
 const ALL_STRINGS_TOP_DOWN = [5, 4, 3, 2, 1, 0]; // high e → low E
-
-// Semitones above A string (index 1) for each string index
-const STR_OFFSET_FROM_A = [-5, 0, 5, 10, 14, 19];
-
-const LABEL_ST = {
-  '1':0, 'b2':1, '2':2, '#2':3, 'b3':3, '3':4, '4':5,
-  'b5':6, '5':7, '#5':8, 'b6':8, '6':9, 'b7':10, '7':11,
-};
-
-const CHROMATIC_DEGREE_FROM_TONIC = [
-  '1',
-  'b2',
-  '2',
-  'b3',
-  '3',
-  '4',
-  'b5',
-  '5',
-  'b6',
-  'b7',
-  '7',
-] as const;
-
-type LabelKey = keyof typeof LABEL_ST;
-type DegreeColorKey = keyof typeof DEGREE_COLORS;
-
-function semitonesForLabel(lbl: string | null | undefined): number | undefined {
-  if (lbl == null || !(lbl in LABEL_ST)) return undefined;
-  return LABEL_ST[lbl as LabelKey];
-}
 
 /** Chord shape from Triads pages (frets, labels, displayStrings, …). */
 type ChordDiagramProps = {
@@ -159,11 +106,11 @@ export default function ChordDiagram({
     if (!hoverMode) return null;
     const aLabel = labels[1];
     const aFret = frets[1];
-    const aSt = semitonesForLabel(aLabel);
+    const aSt = semitonesForChordDegreeLabel(aLabel);
     if (aSt === undefined || typeof aFret !== 'number' || aFret < 0) return null;
     if (frets[strIdx] === 'x') return null;
 
-    const strOff = STR_OFFSET_FROM_A[strIdx];
+    const strOff = STR_OFFSET_SEMITONES_FROM_A[strIdx];
     if (strOff === undefined) return null;
 
     let notePc: number;
@@ -185,14 +132,14 @@ export default function ChordDiagram({
       return { label: d, inScale: true };
     }
     return {
-      label: CHROMATIC_DEGREE_FROM_TONIC[notePc] ?? '1',
+      label: chromaticDegreeLabelFromTonicPc(notePc),
       inScale: false,
     };
   }
 
   function dotClassForLabel(lbl: string, diatonic: boolean): string {
     if (!diatonic) return 'bg-gray-500 text-white dark:bg-gray-600';
-    return DEGREE_COLORS[lbl as DegreeColorKey] ?? 'bg-gray-500 text-white';
+    return CHORD_DIAGRAM_LABEL_COLORS[lbl] ?? 'bg-gray-500 text-white';
   }
 
   return (
@@ -303,7 +250,7 @@ export default function ChordDiagram({
             {displayOrder.map((strIdx) => {
               const chLabel = chordLabels[strIdx] ?? null;
               const colorClass = chLabel
-                ? (DEGREE_COLORS[chLabel as DegreeColorKey] ??
+                ? (CHORD_DIAGRAM_LABEL_COLORS[chLabel] ??
                     'bg-gray-200 text-gray-600 dark:bg-gray-700 dark:text-gray-200')
                 : '';
               return (

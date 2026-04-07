@@ -1,10 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { haystackMatchesEveryWord } from '../utils/tokenizedSearch';
 
 export type TriadOrganizeMode = 'quality' | 'degree';
-
-function normalizeQuery(s: string) {
-  return s.trim().toLowerCase();
-}
 
 type Opt = {
   value: TriadOrganizeMode;
@@ -26,10 +23,7 @@ const OPTIONS: Opt[] = [
 ];
 
 function optionMatches(option: Opt, queryRaw: string) {
-  const q = normalizeQuery(queryRaw);
-  if (!q) return true;
-  const words = q.split(/\s+/).filter(Boolean);
-  return words.every((w) => option.searchText.includes(w));
+  return haystackMatchesEveryWord(option.searchText, queryRaw);
 }
 
 type Props = {
