@@ -2,13 +2,15 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { PITCH_CLASS_NAMES } from '../utils/noteLabel';
 import { DEGREE_COLORS } from '../utils/musicDegrees';
+import {
+  CHROMATIC_DEGREE_SLOTS,
+  type ChromaticDegreeSlot,
+} from '../utils/chromaticDegreeLabels';
 
 const TOOLTIP_HOVER_MS = 900;
 
-type ChromaticSlot = { st: number; label: string; hint: string };
-
 type ScaleAndDegreePickerProps = {
-  chromaticSlots: ChromaticSlot[];
+  chromaticSlots?: readonly ChromaticDegreeSlot[];
   activeSteps: Set<number>;
   contextSteps: Set<number>;
   onCycleStep?: (st: number) => void;
@@ -139,7 +141,7 @@ function DegreeSlot({
 
 /** Chromatic columns (pitch above degree) + modal arrows. Pair with scale search directly above on the page. */
 export default function ScaleAndDegreePicker({
-  chromaticSlots,
+  chromaticSlots = CHROMATIC_DEGREE_SLOTS,
   activeSteps,
   contextSteps,
   onCycleStep,
@@ -174,7 +176,7 @@ export default function ScaleAndDegreePicker({
           >
             <ModeNavTriangle dir="left" />
           </button>
-          {chromaticSlots.map(({ st, label, hint }: ChromaticSlot) => {
+          {chromaticSlots.map(({ st, label, hint }: ChromaticDegreeSlot) => {
             const inScale = activeSteps.has(st);
             const context = contextSteps?.has(st) ?? false;
             const locked = st === 0;

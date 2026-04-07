@@ -22,22 +22,7 @@ import {
   relabelPentatonicPatterns,
 } from '../utils/scalePatternRelabel';
 import { rotateIntervalSetWithActive, rotateScaleMode } from '../utils/rotateScaleMode';
-
-/** One toggle per pitch class from the tonic; labels match `musicDegrees` / fretboard colors. */
-const CHROMATIC_SLOTS = [
-  { st: 0, label: '1', hint: 'root' },
-  { st: 1, label: 'b2', hint: '' },
-  { st: 2, label: '2', hint: '' },
-  { st: 3, label: 'b3', hint: '' },
-  { st: 4, label: '3', hint: '' },
-  { st: 5, label: '4', hint: '' },
-  { st: 6, label: 'b5', hint: '♯4' },
-  { st: 7, label: '5', hint: '' },
-  { st: 8, label: 'b6', hint: '' },
-  { st: 9, label: '6', hint: '' },
-  { st: 10, label: 'b7', hint: '' },
-  { st: 11, label: '7', hint: '' },
-];
+import { degreeLabelForSemitone } from '../utils/chromaticDegreeLabels';
 
 const FLAT_SCALE_OPTIONS = getFlatScaleOptions();
 
@@ -59,8 +44,7 @@ function buildOverview(
 
   const intervalToDegree: Record<number, string> = {};
   for (const st of intervals) {
-    const slot = CHROMATIC_SLOTS.find((s) => s.st === st);
-    intervalToDegree[st] = slot?.label ?? '?';
+    intervalToDegree[st] = degreeLabelForSemitone(st);
   }
 
   return { ok: true, intervals, intervalToDegree };
@@ -85,8 +69,7 @@ export default function Scales() {
   const contextIntervalToDegree = useMemo(() => {
     const m: Record<number, string> = {};
     for (const st of contextOnlyIntervals) {
-      const slot = CHROMATIC_SLOTS.find((s) => s.st === st);
-      m[st] = slot?.label ?? '?';
+      m[st] = degreeLabelForSemitone(st);
     }
     return m;
   }, [contextOnlyIntervals]);
@@ -178,7 +161,6 @@ export default function Scales() {
           showSelectionCaption={false}
         />
         <ScaleAndDegreePicker
-          chromaticSlots={CHROMATIC_SLOTS}
           activeSteps={activeSteps}
           contextSteps={contextSteps}
           onCycleStep={cycleStep}

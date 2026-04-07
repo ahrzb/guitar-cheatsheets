@@ -12,7 +12,12 @@ import {
   findScale,
   getFlatScaleOptions,
   parsePickerKey,
+  TRIAD_DIATONIC_CONTEXT_MODE_KEYS,
 } from '../data/scaleHierarchy';
+import {
+  chromaticDegreeLabelFromTonicPc,
+  hoverModeFromCatalogSteps,
+} from '../utils/chromaticDegreeLabels';
 import {
   shapeGridAnchorCol,
   shapeGridWidth,
@@ -37,59 +42,10 @@ import {
 
 const S = [1, 2, 3]; // A · D · G
 
-// ── Mode / scale data ──────────────────────────────────────────────────────────
-
-const MODES = {
-  'Natural Minor': { intervals: [0,2,3,5,7,8,10],  degrees: ['1','2','b3','4','5','b6','b7'] },
-  'Harmonic Minor': { intervals: [0,2,3,5,7,8,11], degrees: ['1','2','b3','4','5','b6','7'] },
-  /** Modes 2–7 of harmonic minor (rotations). */
-  'Hm · Locrian nat.6': { intervals: [0,1,3,5,6,9,10], degrees: ['1','b2','b3','4','b5','6','b7'] },
-  'Hm · Ionian #5': { intervals: [0,2,4,5,8,9,11], degrees: ['1','2','3','4','#5','6','7'] },
-  'Hm · Dorian #4': { intervals: [0,2,3,6,7,9,10], degrees: ['1','2','b3','#4','5','6','b7'] },
-  'Hm · Phrygian dominant': { intervals: [0,1,4,5,7,8,10], degrees: ['1','b2','3','4','5','b6','b7'] },
-  'Hm · Lydian #2': { intervals: [0,3,4,6,7,9,11], degrees: ['1','#2','3','#4','5','6','7'] },
-  'Hm · Ultra Locrian': { intervals: [0,1,3,4,6,8,9], degrees: ['1','b2','b3','3','b5','b6','6'] },
-  'Major':         { intervals: [0,2,4,5,7,9,11],  degrees: ['1','2','3','4','5','6','7']   },
-  'Dorian':        { intervals: [0,2,3,5,7,9,10],  degrees: ['1','2','b3','4','5','6','b7'] },
-  'Phrygian':      { intervals: [0,1,3,5,7,8,10],  degrees: ['1','b2','b3','4','5','b6','b7'] },
-  'Lydian':        { intervals: [0,2,4,6,7,9,11],  degrees: ['1','2','3','#4','5','6','7']  },
-  'Mixolydian':    { intervals: [0,2,4,5,7,9,10],  degrees: ['1','2','3','4','5','6','b7']  },
-  'Locrian':       { intervals: [0,1,3,5,6,8,10],      degrees: ['1','b2','b3','4','b5','b6','b7'] },
-};
-
-type ModeKey = keyof typeof MODES;
 type ModeData = HoverMode;
-
-/** Matches degree labels on the Scales page / catalog steps. */
-const CHROMATIC_SLOTS = [
-  { st: 0, label: '1' },
-  { st: 1, label: 'b2' },
-  { st: 2, label: '2' },
-  { st: 3, label: 'b3' },
-  { st: 4, label: '3' },
-  { st: 5, label: '4' },
-  { st: 6, label: 'b5' },
-  { st: 7, label: '5' },
-  { st: 8, label: 'b6' },
-  { st: 9, label: '6' },
-  { st: 10, label: 'b7' },
-  { st: 11, label: '7' },
-] as const;
 
 const FLAT_SCALE_OPTIONS = getFlatScaleOptions();
 const DEFAULT_TRIADS_SCALE_KEY = encodePickerKey('diatonic', 'church_modes', 'aeolian');
-
-function slotLabelForSemitone(st: number): string {
-  const slot = CHROMATIC_SLOTS.find((s) => s.st === st);
-  return slot?.label ?? '?';
-}
-
-/** Build `HoverMode` from a catalog scale (same ordering as Scales interval list). */
-function hoverModeFromCatalogSteps(steps: readonly number[]): HoverMode {
-  const intervals = [...steps].sort((a, b) => a - b);
-  const degrees = intervals.map(slotLabelForSemitone);
-  return { intervals, degrees };
-}
 
 export type AdgTriadShape = ChordDiagramChord & {
   displayStrings: readonly number[];
@@ -259,13 +215,6 @@ function getDiatonicMatches(
   return matches;
 }
 
-/** Pitch class from tonic → default spelling when not in the mode (parallel naming). */
-const CHROMATIC_DEGREE_FROM_TONIC = ['1', 'b2', '2', 'b3', '3', '4', 'b5', '5', 'b6', '6', 'b7', '7'];
-
-function chromaticLabelFromTonic(pc: number): string {
-  return CHROMATIC_DEGREE_FROM_TONIC[((pc % 12) + 12) % 12] ?? '1';
-}
-
 /** Fret span: highest − lowest among played strings (numeric frets only; open string = 0). */
 function fretSpread(shape: Pick<AdgTriadShape, 'frets'>) {
   const nums = shape.frets.filter((f): f is number => typeof f === 'number');
@@ -313,8 +262,8 @@ function toScaleLabels(shape: AdgTriadShape, modeData: ModeData | null, filterDe
     const degIdx = modeData.intervals.indexOf(notePitch);
     const diatonic = degIdx !== -1;
     labels[si] = diatonic
-      ? (modeData.degrees[degIdx] ?? chromaticLabelFromTonic(notePitch))
-      : chromaticLabelFromTonic(notePitch);
+      ? (modeData.degrees[degIdx] ?? chromaticDegreeLabelFromTonicPc(notePitch))
+      : chromaticDegreeLabelFromTonicPc(notePitch);
     inScale[si] = diatonic;
   }
   return { scaleDotLabels: labels, scaleDotInScale: inScale };
@@ -527,16 +476,20 @@ function countModificationCards(
   return n;
 }
 
-/** For each built-in mode: distinct scale degrees on A (low note) where this voicing is diatonic. */
+/** For each catalog mode: distinct scale degrees on A (low note) where this voicing is diatonic. */
 function diatonicContextsForShape(shape: AdgTriadShape, qualityName: string) {
   const rows: { modeName: string; lowLabels: string[] }[] = [];
-  for (const modeName of Object.keys(MODES) as ModeKey[]) {
-    const md = MODES[modeName];
+  for (const key of TRIAD_DIATONIC_CONTEXT_MODE_KEYS) {
+    const { familyId, branchId, scaleId } = parsePickerKey(key);
+    const sc = findScale(familyId, branchId, scaleId);
+    const md = hoverModeFromCatalogSteps(sc.steps);
     const matches = getDiatonicMatches(shape, qualityName, md.intervals);
     if (matches.length === 0) continue;
     const lowIx = [...new Set(matches.map((m) => m.degreeIdx))].sort((a, b) => a - b);
-    const lowLabels = lowIx.map((i) => md.degrees[i]).filter((x): x is string => x !== undefined);
-    rows.push({ modeName, lowLabels });
+    const lowLabels = lowIx
+      .map((i) => md.degrees[i])
+      .filter((x): x is string => x !== undefined);
+    rows.push({ modeName: sc.label, lowLabels });
   }
   return rows;
 }

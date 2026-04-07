@@ -349,6 +349,26 @@ export function parsePickerKey(key: string): {
   return { familyId, branchId, scaleId };
 }
 
+/**
+ * Modes checked in Triads “scales” tooltip (low-A diatonic context). Same catalog as everywhere else.
+ */
+export const TRIAD_DIATONIC_CONTEXT_MODE_KEYS: readonly string[] = [
+  encodePickerKey('diatonic', 'church_modes', 'aeolian'),
+  encodePickerKey('diatonic', 'minor_variants', 'harmonic_minor'),
+  encodePickerKey('diatonic', 'harmonic_minor_modes', 'hm_2_locrian_nat6'),
+  encodePickerKey('diatonic', 'harmonic_minor_modes', 'hm_3_ionian_augmented'),
+  encodePickerKey('diatonic', 'harmonic_minor_modes', 'hm_4_dorian_sharp11'),
+  encodePickerKey('diatonic', 'harmonic_minor_modes', 'hm_5_phrygian_dominant'),
+  encodePickerKey('diatonic', 'harmonic_minor_modes', 'hm_6_lydian_sharp9'),
+  encodePickerKey('diatonic', 'harmonic_minor_modes', 'hm_7_altered'),
+  encodePickerKey('diatonic', 'church_modes', 'ionian'),
+  encodePickerKey('diatonic', 'church_modes', 'dorian'),
+  encodePickerKey('diatonic', 'church_modes', 'phrygian'),
+  encodePickerKey('diatonic', 'church_modes', 'lydian'),
+  encodePickerKey('diatonic', 'church_modes', 'mixolydian'),
+  encodePickerKey('diatonic', 'church_modes', 'locrian'),
+];
+
 export function stepsMatchSet(steps: number[], activeSet: Set<number>): boolean {
   if (steps.length !== activeSet.size) return false;
   for (const s of steps) {
