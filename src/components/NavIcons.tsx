@@ -26,3 +26,17 @@ export function TriadsNavIcon({ className = cls }: { className?: string }) {
     </svg>
   );
 }
+
+/** Sound waves — ear / dictation */
+export function EarTrainingNavIcon({ className = cls }: { className?: string }) {
+  return (
+    <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden>
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M8.25 9v6h2.25L15 18V6l-4.5 3.75H8.25V9Z"
+      />
+      <path strokeLinecap="round" strokeLinejoin="round" d="M17.25 8.25c1 1.5 1 4.5 0 6M18.75 6c2 2 2 10 0 12" />
+    </svg>
+  );
+}
