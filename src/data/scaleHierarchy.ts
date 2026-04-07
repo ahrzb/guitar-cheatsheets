@@ -324,18 +324,6 @@ export function findScale(familyId: string, branchId: string, scaleId: string): 
   return br.scales.find((s) => s.id === scaleId) ?? br.scales[0]!;
 }
 
-export function degreeSetsFromCatalogScale(sc: HierarchyScale): {
-  active: Set<number>;
-  context: Set<number>;
-} {
-  const active = new Set(sc.steps);
-  const context = new Set<number>();
-  for (const st of sc.defaultContext ?? []) {
-    if (st !== 0 && !active.has(st)) context.add(st);
-  }
-  return { active, context };
-}
-
 export function encodePickerKey(familyId: string, branchId: string, scaleId: string): string {
   return `${familyId}|${branchId}|${scaleId}`;
 }

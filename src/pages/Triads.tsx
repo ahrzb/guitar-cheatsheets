@@ -10,14 +10,10 @@ import type { ChordDiagramChord, HoverMode } from '../types/chordDiagram';
 import {
   FLAT_SCALE_OPTIONS,
   encodePickerKey,
-  findScale,
-  parsePickerKey,
   TRIAD_DIATONIC_CONTEXT_MODE_KEYS,
 } from '../data/scaleHierarchy';
-import {
-  chromaticDegreeLabelFromTonicPc,
-  hoverModeFromCatalogSteps,
-} from '../utils/chromaticDegreeLabels';
+import { chromaticDegreeLabelFromTonicPc } from '../utils/chromaticDegreeLabels';
+import { buildScaleFromPickerKey, scaleToHoverMode } from '../utils/catalogScale';
 import {
   shapeGridAnchorCol,
   shapeGridWidth,
@@ -384,16 +380,15 @@ function countModificationCards(
 function diatonicContextsForShape(shape: AdgTriadShape, qualityName: string) {
   const rows: { modeName: string; lowLabels: string[] }[] = [];
   for (const key of TRIAD_DIATONIC_CONTEXT_MODE_KEYS) {
-    const { familyId, branchId, scaleId } = parsePickerKey(key);
-    const sc = findScale(familyId, branchId, scaleId);
-    const md = hoverModeFromCatalogSteps(sc.steps);
+    const scale = buildScaleFromPickerKey(key);
+    const md = scaleToHoverMode(scale);
     const matches = getDiatonicMatches(shape, qualityName, md.intervals);
     if (matches.length === 0) continue;
     const lowIx = [...new Set(matches.map((m) => m.degreeIdx))].sort((a, b) => a - b);
     const lowLabels = lowIx
       .map((i) => md.degrees[i])
       .filter((x): x is string => x !== undefined);
-    rows.push({ modeName: sc.label, lowLabels });
+    rows.push({ modeName: scale.label, lowLabels });
   }
   return rows;
 }
@@ -475,9 +470,7 @@ export default function Triads() {
 
   const modeData = useMemo((): ModeData | null => {
     if (triadScaleKey == null) return null;
-    const { familyId, branchId, scaleId } = parsePickerKey(triadScaleKey);
-    const sc = findScale(familyId, branchId, scaleId);
-    return hoverModeFromCatalogSteps(sc.steps);
+    return scaleToHoverMode(buildScaleFromPickerKey(triadScaleKey));
   }, [triadScaleKey]);
 
   const modsEnabledCount = useMemo(

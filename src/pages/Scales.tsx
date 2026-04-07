@@ -9,10 +9,13 @@ import {
   DEFAULT_PICKER,
   FLAT_SCALE_OPTIONS,
   catalogKeyForActiveSteps,
-  degreeSetsFromCatalogScale,
   findScale,
-  parsePickerKey,
 } from '../data/scaleHierarchy';
+import {
+  buildScaleFromHierarchy,
+  buildScaleFromPickerKey,
+  degreeSetsFromScale,
+} from '../utils/catalogScale';
 import {
   DIATONIC_TWO_STRING_BASE_PATTERNS,
   PENTATONIC_TWO_STRING_BASE_PATTERNS,
@@ -50,7 +53,12 @@ function buildOverview(
 
 export default function Scales() {
   const [degreeSets, setDegreeSets] = useState(() =>
-    degreeSetsFromCatalogScale(findScale(DEFAULT_PICKER.familyId, DEFAULT_PICKER.branchId, DEFAULT_PICKER.scaleId)),
+    degreeSetsFromScale(
+      buildScaleFromHierarchy(
+        findScale(DEFAULT_PICKER.familyId, DEFAULT_PICKER.branchId, DEFAULT_PICKER.scaleId),
+        DEFAULT_PICKER,
+      ),
+    ),
   );
   const activeSteps = degreeSets.active;
   const contextSteps = degreeSets.context;
@@ -125,9 +133,7 @@ export default function Scales() {
 
   const onScalePick = (value: string) => {
     if (value === '__custom__') return;
-    const { familyId, branchId, scaleId } = parsePickerKey(value);
-    const sc = findScale(familyId, branchId, scaleId);
-    setDegreeSets(degreeSetsFromCatalogScale(sc));
+    setDegreeSets(degreeSetsFromScale(buildScaleFromPickerKey(value)));
   };
 
   const onRotateMode = (dir: 1 | -1) => {

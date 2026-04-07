@@ -24,10 +24,19 @@ export function degreeLabelForSemitone(st: number): string {
   return SEMITONE_TO_DEGREE_LABEL[k] ?? '?';
 }
 
-/** Catalog / `HierarchyScale.steps` → parallel degree symbols (sorted by pitch class). */
-export function hoverModeFromCatalogSteps(steps: readonly number[]): HoverMode {
+/** Sorted pitch classes and chromatic degree symbols from any step list (e.g. catalog `steps`). */
+export function intervalsAndDegreesFromSteps(steps: readonly number[]): {
+  intervals: number[];
+  degrees: string[];
+} {
   const intervals = [...steps].sort((a, b) => a - b);
   const degrees = intervals.map((st) => degreeLabelForSemitone(st));
+  return { intervals, degrees };
+}
+
+/** Catalog / `HierarchyScale.steps` → parallel degree symbols (sorted by pitch class). */
+export function hoverModeFromCatalogSteps(steps: readonly number[]): HoverMode {
+  const { intervals, degrees } = intervalsAndDegreesFromSteps(steps);
   return { intervals, degrees };
 }
 
