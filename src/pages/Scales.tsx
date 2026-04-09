@@ -29,6 +29,7 @@ import {
 } from '../utils/scalePatternRelabel';
 import { rotateIntervalSetWithActive, rotateScaleMode } from '../utils/rotateScaleMode';
 import { degreeLabelForSemitone } from '../utils/chromaticDegreeLabels';
+import { primaryScaleDotKeyForMidi } from '../utils/sevenStringScalePlaybackLayout';
 
 function buildOverview(
   activeSet: Set<number>,
@@ -60,6 +61,9 @@ const SCALE_ARPEGGIO_GAP_BEATS = 0.06;
 
 export default function Scales() {
   const { ready: guitarReady } = useGuitarAudio();
+  const [playingScaleDotKey, setPlayingScaleDotKey] = useState<string | null>(null);
+  const scalePlaybackGenRef = useRef(0);
+  const cancelScalePhraseRef = useRef<(() => void) | null>(null);
   const [degreeSets, setDegreeSets] = useState(() =>
     degreeSetsFromScale(
       buildScaleFromHierarchy(
@@ -83,17 +87,47 @@ export default function Scales() {
     return midis.map((midi) => ({ midi, beats: SCALE_ARPEGGIO_NOTE_BEATS }));
   }, [parsed, tonicPitchClass]);
 
+  const scaleArpeggioDotKeys = useMemo(() => {
+    if (!parsed.ok || scaleArpeggioSequence == null) return null;
+    return scaleArpeggioSequence.map((step) =>
+      primaryScaleDotKeyForMidi(step.midi, tonicPitchClass, parsed.intervals, 24),
+    );
+  }, [parsed, scaleArpeggioSequence, tonicPitchClass]);
+
   const canPlayScaleArpeggio =
     guitarReady && scaleArpeggioSequence != null && canPlayGuitarPhrase(scaleArpeggioSequence);
 
   const playScaleArpeggio = useCallback(() => {
     if (scaleArpeggioSequence == null || !canPlayGuitarPhrase(scaleArpeggioSequence)) return;
-    playGuitarPhrase({
+    cancelScalePhraseRef.current?.();
+    cancelScalePhraseRef.current = null;
+    const gen = ++scalePlaybackGenRef.current;
+    setPlayingScaleDotKey(null);
+    const cancel = playGuitarPhrase({
       bpm: SCALE_ARPEGGIO_BPM,
       sequence: scaleArpeggioSequence,
       gapBeats: SCALE_ARPEGGIO_GAP_BEATS,
+      highlight: {
+        onAttack: ({ soundIndex }) => {
+          if (scalePlaybackGenRef.current !== gen) return;
+          setPlayingScaleDotKey(scaleArpeggioDotKeys?.[soundIndex] ?? null);
+        },
+        onRelease: () => {
+          if (scalePlaybackGenRef.current !== gen) return;
+          setPlayingScaleDotKey(null);
+        },
+      },
     });
-  }, [scaleArpeggioSequence]);
+    cancelScalePhraseRef.current = cancel;
+  }, [scaleArpeggioSequence, scaleArpeggioDotKeys]);
+
+  useEffect(() => {
+    return () => {
+      scalePlaybackGenRef.current += 1;
+      cancelScalePhraseRef.current?.();
+      cancelScalePhraseRef.current = null;
+    };
+  }, []);
 
   const contextOnlyIntervals = useMemo(
     () => [...contextSteps].filter((st) => !activeSteps.has(st)).sort((a, b) => a - b),
@@ -361,6 +395,7 @@ export default function Scales() {
             contextIntervals={contextOnlyIntervals}
             contextIntervalToDegree={contextIntervalToDegree}
             showNoteNames={labelKind === 'notes'}
+            playingDotKey={playingScaleDotKey}
           />
         </section>
       )}

@@ -13,13 +13,13 @@
 // string[1] = lower-pitched string (drawn on bottom)
 // Validation: at each fret, semitone(string[0]) - semitone(string[1]) ≡ stringInterval (mod 12)
 
-import { useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { canPlayGuitarPhrase, playGuitarPhrase } from '../audio/guitarPhrase';
 import { useGuitarAudio } from '../audio/useGuitarAudio';
 import { DEGREE_COLORS, DEGREE_SEMITONES } from '../utils/musicDegrees';
 import { noteNameForDegree } from '../utils/noteLabel';
 import type { WarpablePattern } from '../utils/warpPattern';
-import { midisTwoStringPatternArpeggioLowStringFirst } from '../utils/twoStringPatternPlayback';
+import { resolveTwoStringPatternPlayback } from '../utils/twoStringPatternPlayback';
 
 type TwoStringPattern = Omit<WarpablePattern, 'strings'> & { strings: string[][]; name?: string };
 
@@ -80,9 +80,10 @@ function validate(strings: string[][], stringInterval: number): ValidationError[
 type NoteCellProps = {
   cell: string;
   displayRootPitchClass?: number | null;
+  isPlaying?: boolean;
 };
 
-function NoteCell({ cell, displayRootPitchClass = null }: NoteCellProps) {
+function NoteCell({ cell, displayRootPitchClass = null, isPlaying = false }: NoteCellProps) {
   const parsed = parseDegree(cell);
 
   let inner = null;
@@ -99,16 +100,20 @@ function NoteCell({ cell, displayRootPitchClass = null }: NoteCellProps) {
           ? 'context note (outside pattern)'
           : undefined;
 
+    const ring = isPlaying
+      ? 'ring-2 ring-amber-500 ring-offset-2 ring-offset-amber-100 dark:ring-amber-400 dark:ring-offset-gray-900'
+      : '';
+
     inner = isContext ? (
       <span
-        className="relative z-10 flex items-center justify-center min-w-[2.25rem] h-9 px-0.5 rounded-full border-2 border-dashed text-[0.65rem] font-semibold border-gray-400 text-gray-400"
+        className={`relative z-10 flex min-h-[2.25rem] h-9 min-w-[2.25rem] items-center justify-center rounded-full border-2 border-dashed px-0.5 text-[0.65rem] font-semibold border-gray-400 text-gray-400 ${ring}`}
         title={titleHint ?? 'context note (outside pattern)'}
       >
         {mainLabel}
       </span>
     ) : (
       <span
-        className={`relative z-10 flex items-center justify-center min-w-[2.25rem] h-9 px-0.5 rounded-full text-[0.65rem] font-bold ${colorClass}`}
+        className={`relative z-10 flex min-h-[2.25rem] h-9 min-w-[2.25rem] items-center justify-center rounded-full px-0.5 text-[0.65rem] font-bold ${colorClass} ${ring}`}
         title={titleHint}
       >
         {mainLabel}
@@ -152,6 +157,10 @@ function TwoStringFretboardPatternBlock({
   playTonicPitchClass,
 }: TwoStringFretboardPatternBlockProps) {
   const { ready: guitarReady } = useGuitarAudio();
+  const [playingPatternCellKey, setPlayingPatternCellKey] = useState<string | null>(null);
+  const patternPlaybackGenRef = useRef(0);
+  const cancelPatternPhraseRef = useRef<(() => void) | null>(null);
+
   const { name, strings: strRaw, showWarp = false,
     minFret: patMinFret = minFret,
     maxFret: patMaxFret = maxFret,
@@ -192,9 +201,9 @@ function TwoStringFretboardPatternBlock({
 
   const stringsTuple = useMemo(() => [row0, row1] as [string[], string[]], [row0, row1]);
 
-  const arpeggioMidis = useMemo(() => {
+  const resolvedPatternPlayback = useMemo(() => {
     if (playTonicPitchClass === undefined) return null;
-    return midisTwoStringPatternArpeggioLowStringFirst(
+    return resolveTwoStringPatternPlayback(
       stringsTuple,
       stringInterval,
       playTonicPitchClass,
@@ -202,6 +211,12 @@ function TwoStringFretboardPatternBlock({
       patMaxFret,
     );
   }, [stringsTuple, stringInterval, playTonicPitchClass, patMinFret, patMaxFret]);
+
+  const arpeggioMidis = resolvedPatternPlayback?.midis ?? null;
+  const arpeggioStepKeys = useMemo(
+    () => resolvedPatternPlayback?.steps.map((st) => `${st.fret}-${st.stringIdx}`) ?? null,
+    [resolvedPatternPlayback],
+  );
 
   const arpeggioSequence = useMemo(
     () =>
@@ -218,13 +233,39 @@ function TwoStringFretboardPatternBlock({
     canPlayGuitarPhrase(arpeggioSequence);
 
   const playPattern = useCallback(() => {
-    if (arpeggioSequence == null || !canPlayGuitarPhrase(arpeggioSequence)) return;
-    playGuitarPhrase({
+    if (arpeggioSequence == null || !guitarReady || !canPlayGuitarPhrase(arpeggioSequence)) return;
+    cancelPatternPhraseRef.current?.();
+    cancelPatternPhraseRef.current = null;
+    const gen = ++patternPlaybackGenRef.current;
+    setPlayingPatternCellKey(null);
+    const cancel = playGuitarPhrase({
       bpm: PATTERN_PLAY_BPM,
       sequence: arpeggioSequence,
       gapBeats: PATTERN_PLAY_GAP_BEATS,
+      highlight: {
+        onAttack: ({ soundIndex }) => {
+          if (patternPlaybackGenRef.current !== gen) return;
+          setPlayingPatternCellKey(arpeggioStepKeys?.[soundIndex] ?? null);
+        },
+        onRelease: () => {
+          if (patternPlaybackGenRef.current !== gen) return;
+          setPlayingPatternCellKey(null);
+        },
+      },
     });
-  }, [arpeggioSequence]);
+    cancelPatternPhraseRef.current = cancel;
+  }, [arpeggioSequence, arpeggioStepKeys, guitarReady]);
+
+  useEffect(() => {
+    return () => {
+      patternPlaybackGenRef.current += 1;
+      cancelPatternPhraseRef.current?.();
+      cancelPatternPhraseRef.current = null;
+    };
+  }, []);
+
+  const cellIsPlaying = (fret: number, si: 0 | 1): boolean =>
+    playingPatternCellKey != null && playingPatternCellKey === `${fret}-${si}`;
 
   const playLabel =
     playTonicPitchClass === undefined
@@ -233,7 +274,7 @@ function TwoStringFretboardPatternBlock({
         ? 'Enable guitar audio in the sidebar first'
         : arpeggioSequence == null
           ? 'Could not map this pattern to the neck for the current key'
-          : 'Play pattern: each column, low string then high';
+          : 'Play pattern: bottom string left to right, then top string left to right';
 
   return (
     <div className="w-full min-w-0">
@@ -264,6 +305,7 @@ function TwoStringFretboardPatternBlock({
                   <NoteCell
                     cell={fi !== undefined ? (row0[fi] ?? '.') : '.'}
                     displayRootPitchClass={displayRootPitchClass}
+                    isPlaying={cellIsPlaying(fret, 0)}
                   />
                   <div
                     className={`h-[2px] ${showWarp ? 'bg-red-500 dark:bg-red-400' : 'bg-gray-400 dark:bg-gray-600'}`}
@@ -271,6 +313,7 @@ function TwoStringFretboardPatternBlock({
                   <NoteCell
                     cell={fi !== undefined ? (row1[fi] ?? '.') : '.'}
                     displayRootPitchClass={displayRootPitchClass}
+                    isPlaying={cellIsPlaying(fret, 1)}
                   />
                 </div>
               </div>

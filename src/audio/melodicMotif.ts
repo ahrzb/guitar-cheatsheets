@@ -98,15 +98,14 @@ export function lowestMidiWithPitchClass(
   return null;
 }
 
-/**
- * One MIDI per scale degree in ascending interval order, anchored from the lowest tonic in range.
- * Each step is octave-shifted into `[lowMidi, highMidi]` only (simple run for arpeggio playback).
- */
-export function midisForScaleArpeggio(
+/** Perfect fourth above the root (scale degree 4) — octave register for arpeggios. */
+export const ARPEGGIO_REGISTER_ANCHOR_SEMITONE = 5;
+
+function midisForScaleArpeggioRootLowest(
   tonicPitchClass: number,
   intervalsSorted: readonly number[],
-  lowMidi: number = ELECTRIC_GUITAR_LOW_MIDI,
-  highMidi: number = ELECTRIC_GUITAR_HIGH_MIDI,
+  lowMidi: number,
+  highMidi: number,
 ): number[] | null {
   const root = lowestMidiWithPitchClass(tonicPitchClass, lowMidi, highMidi);
   if (root == null) return null;
@@ -116,6 +115,61 @@ export function midisForScaleArpeggio(
     while (m < lowMidi) m += 12;
     return m;
   });
+}
+
+/**
+ * Prefer a “fourth-register” voicing: anchor the subdominant (perfect 4th = +5 semitones)
+ * to the MIDI in range closest to the middle of the guitar, then map each interval by
+ * semitone distance from that anchor so octave choice stays musically centered.
+ */
+function midisForScaleArpeggioFourthRegister(
+  tonicPitchClass: number,
+  intervalsSorted: readonly number[],
+  lowMidi: number,
+  highMidi: number,
+): number[] | null {
+  const tonicPc = ((tonicPitchClass % 12) + 12) % 12;
+  const anchorPc = (tonicPc + ARPEGGIO_REGISTER_ANCHOR_SEMITONE + 12) % 12;
+  const midTarget = (lowMidi + highMidi) / 2;
+  let anchorMidi: number | null = null;
+  let bestDist = Infinity;
+  for (let m = lowMidi; m <= highMidi; m++) {
+    if (((m % 12) + 12) % 12 !== anchorPc) continue;
+    const d = Math.abs(m - midTarget);
+    if (d < bestDist) {
+      bestDist = d;
+      anchorMidi = m;
+    }
+  }
+  if (anchorMidi == null) {
+    return midisForScaleArpeggioRootLowest(tonicPitchClass, intervalsSorted, lowMidi, highMidi);
+  }
+  return intervalsSorted.map((st) => {
+    let m = anchorMidi! + (st - ARPEGGIO_REGISTER_ANCHOR_SEMITONE);
+    while (m > highMidi) m -= 12;
+    while (m < lowMidi) m += 12;
+    return m;
+  });
+}
+
+export type MidisForScaleArpeggioRegister = 'fourth' | 'rootLowest';
+
+/**
+ * One MIDI per active scale degree in ascending interval order.
+ * Default **`fourth`**: octave choice centered via the 4th scale degree (subdominant) in range.
+ * Use **`rootLowest`** for the legacy “lowest tonic in range” crawl.
+ */
+export function midisForScaleArpeggio(
+  tonicPitchClass: number,
+  intervalsSorted: readonly number[],
+  lowMidi: number = ELECTRIC_GUITAR_LOW_MIDI,
+  highMidi: number = ELECTRIC_GUITAR_HIGH_MIDI,
+  register: MidisForScaleArpeggioRegister = 'fourth',
+): number[] | null {
+  if (register === 'rootLowest') {
+    return midisForScaleArpeggioRootLowest(tonicPitchClass, intervalsSorted, lowMidi, highMidi);
+  }
+  return midisForScaleArpeggioFourthRegister(tonicPitchClass, intervalsSorted, lowMidi, highMidi);
 }
 
 /**

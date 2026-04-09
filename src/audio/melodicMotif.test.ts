@@ -33,9 +33,14 @@ describe('generateMelodicMotif', () => {
 });
 
 describe('midisForScaleArpeggio', () => {
-  it('ascends from lowest tonic with sorted intervals', () => {
-    expect(midisForScaleArpeggio(9, [0, 4, 7], 40, 76)).toEqual([45, 49, 52]);
-    expect(midisForScaleArpeggio(0, [0, 2, 4], 48, 72)).toEqual([48, 50, 52]);
+  it('defaults to fourth-register voicing (subdominant anchored near mid guitar)', () => {
+    expect(midisForScaleArpeggio(9, [0, 4, 7], 40, 76)).toEqual([57, 61, 64]);
+    expect(midisForScaleArpeggio(0, [0, 2, 4], 48, 72)).toEqual([60, 62, 64]);
+  });
+
+  it('rootLowest crawls from lowest tonic in range (legacy)', () => {
+    expect(midisForScaleArpeggio(9, [0, 4, 7], 40, 76, 'rootLowest')).toEqual([45, 49, 52]);
+    expect(midisForScaleArpeggio(0, [0, 2, 4], 48, 72, 'rootLowest')).toEqual([48, 50, 52]);
   });
 });
 

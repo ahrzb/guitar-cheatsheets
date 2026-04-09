@@ -65,6 +65,8 @@ type SevenStringScaleFretboardProps = {
   contextIntervalToDegree?: Record<number, string>;
   showNoteNames?: boolean;
   maxFret?: number;
+  /** Dot to ring during playback: `"${stringIndex}-${fret}"` (see `primaryScaleDotKeyForMidi`). */
+  playingDotKey?: string | null;
 };
 
 export default function SevenStringScaleFretboard({
@@ -75,6 +77,7 @@ export default function SevenStringScaleFretboard({
   contextIntervalToDegree = {} as Record<number, string>,
   showNoteNames = false,
   maxFret = 24,
+  playingDotKey = null,
 }: SevenStringScaleFretboardProps) {
   const layout = buildLayout(maxFret);
   const {
@@ -105,6 +108,7 @@ export default function SevenStringScaleFretboard({
 
   const contextDots: ReactNode[] = [];
   const scaleDots: ReactNode[] = [];
+
   for (let s = 0; s < numStrings; s++) {
     const openPc = SEVEN_STRING_OPEN_PC_HIGH_TO_LOW[s]!;
     for (let fret = 0; fret <= mf; fret++) {
@@ -113,6 +117,7 @@ export default function SevenStringScaleFretboard({
       const cx = cellCenterX(fret);
       const cy = ys[s];
       const key = `${s}-${fret}`;
+      const isPlaying = playingDotKey != null && playingDotKey === key;
 
       if (intervalSet.has(rel)) {
         const degreeSym = intervalToDegree[rel];
@@ -121,6 +126,18 @@ export default function SevenStringScaleFretboard({
         const fill = DEGREE_HEX[degreeSym] ?? '#6b7280';
         scaleDots.push(
           <g key={key}>
+            {isPlaying ? (
+              <circle
+                cx={cx}
+                cy={cy}
+                r={17}
+                fill="none"
+                stroke="#f59e0b"
+                strokeWidth={3}
+                opacity={0.98}
+                className="dark:stroke-amber-400"
+              />
+            ) : null}
             <circle cx={cx} cy={cy} r={13} fill={fill} opacity={0.95} />
             <text
               x={cx}
