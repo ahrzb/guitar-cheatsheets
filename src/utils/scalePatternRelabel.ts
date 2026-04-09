@@ -5,6 +5,10 @@
 
 import { stepsMatchSet } from '../data/scaleHierarchy';
 import { DEGREE_SEMITONES } from './musicDegrees';
+import { midiAtTwoStringCell, resolveTwoStringPatternPlayback } from './twoStringPatternPlayback';
+
+/** How Scales orders two-string pattern boxes in each section. */
+export type TwoStringPatternSortMode = 'degree' | 'lowPitch';
 
 const MINOR_PENT_ST: Record<string, number> = {
   '1': 0,
@@ -353,6 +357,67 @@ export function twoStringPatternBottomLeftDegreeSemitone(
   return 999;
 }
 
+/**
+ * MIDI of the first sounded note on the bottom string (left→right in the visible fret range),
+ * using the same open-string resolution as playback (mid-register preference). Large sentinel if unknown.
+ */
+export function twoStringPatternBottomLeftMidiInView(
+  pattern: Pick<TwoStringPattern, 'strings'>,
+  minFret: number | null,
+  maxFret: number | null,
+  stringInterval: number,
+  tonicPitchClass: number,
+): number {
+  const strings = pattern.strings as [string[], string[]];
+  const resolved = resolveTwoStringPatternPlayback(
+    strings,
+    stringInterval,
+    tonicPitchClass,
+    minFret,
+    maxFret,
+  );
+  if (resolved == null) return 999_999;
+
+  const row0 = strings[0];
+  const row1 = strings[1];
+  if (!row0 || !row1) return 999_999;
+
+  const zeroIndex = row0.findIndex(
+    (_, i) =>
+      [0, 1].some((si) => {
+        const c = strings[si]?.[i];
+        return Boolean(c && c !== '.');
+      }) &&
+      [0, 1].every((si) => {
+        const c = strings[si]?.[i];
+        return !(c?.startsWith('[') && c?.endsWith(']'));
+      }),
+  );
+  if (zeroIndex === -1) return 999_999;
+
+  const patternByFret: Record<number, number> = {};
+  row0.forEach((_: string, fi: number) => {
+    patternByFret[fi - zeroIndex] = fi;
+  });
+
+  const patternMin = -zeroIndex;
+  const patternMax = row0.length - 1 - zeroIndex;
+  const visMin = minFret != null ? minFret : patternMin;
+  const visMax = maxFret != null ? maxFret : patternMax;
+
+  for (let fret = visMin; fret <= visMax; fret++) {
+    const fi = patternByFret[fret];
+    if (fi === undefined) continue;
+    const parsed = parsePatternCell(row1[fi]);
+    if (!parsed || parsed.isContext) continue;
+    const st = DEGREE_SEMITONES[parsed.degree];
+    if (st === undefined) continue;
+    return midiAtTwoStringCell(resolved.openLowMidi, stringInterval, 1, fret);
+  }
+
+  return 999_999;
+}
+
 /** Stable order for Scales two-string grid: lowest bottom-string anchor degree in the visible box first. */
 export function sortTwoStringPatternsByBottomLeftInView<T extends Pick<TwoStringPattern, 'strings'>>(
   patterns: T[],
@@ -364,4 +429,35 @@ export function sortTwoStringPatternsByBottomLeftInView<T extends Pick<TwoString
       twoStringPatternBottomLeftDegreeSemitone(a, minFret, maxFret) -
       twoStringPatternBottomLeftDegreeSemitone(b, minFret, maxFret),
   );
+}
+
+/** Same anchor cell as degree sort, but order by sounding pitch (MIDI) of that bottom-string note. */
+export function sortTwoStringPatternsByBottomLeftMidiInView<T extends Pick<TwoStringPattern, 'strings'>>(
+  patterns: T[],
+  minFret: number | null,
+  maxFret: number | null,
+  stringInterval: number,
+  tonicPitchClass: number,
+): T[] {
+  return [...patterns].sort((a, b) => {
+    const ma = twoStringPatternBottomLeftMidiInView(
+      a,
+      minFret,
+      maxFret,
+      stringInterval,
+      tonicPitchClass,
+    );
+    const mb = twoStringPatternBottomLeftMidiInView(
+      b,
+      minFret,
+      maxFret,
+      stringInterval,
+      tonicPitchClass,
+    );
+    if (ma !== mb) return ma - mb;
+    return (
+      twoStringPatternBottomLeftDegreeSemitone(a, minFret, maxFret) -
+      twoStringPatternBottomLeftDegreeSemitone(b, minFret, maxFret)
+    );
+  });
 }

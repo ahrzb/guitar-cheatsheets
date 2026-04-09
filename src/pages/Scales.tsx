@@ -7,6 +7,7 @@ import ScaleAndDegreePicker from '../components/ScaleAndDegreePicker';
 import ScaleSearchCombobox, { type ScaleSearchComboboxHandle } from '../components/ScaleSearchCombobox';
 import SevenStringScaleFretboard from '../components/SevenStringScaleFretboard';
 import TwoStringPatternGrid from '../components/TwoStringPatternGrid';
+import TwoStringPatternSortToggle from '../components/TwoStringPatternSortToggle';
 import {
   DEFAULT_PICKER,
   FLAT_SCALE_OPTIONS,
@@ -26,6 +27,8 @@ import {
   relabelDiatonicPatterns,
   relabelPentatonicPatterns,
   sortTwoStringPatternsByBottomLeftInView,
+  sortTwoStringPatternsByBottomLeftMidiInView,
+  type TwoStringPatternSortMode,
 } from '../utils/scalePatternRelabel';
 import { rotateIntervalSetWithActive, rotateScaleMode } from '../utils/rotateScaleMode';
 import { degreeLabelForSemitone } from '../utils/chromaticDegreeLabels';
@@ -75,6 +78,7 @@ export default function Scales() {
   const activeSteps = degreeSets.active;
   const contextSteps = degreeSets.context;
   const [labelKind, setLabelKind] = useState<'degrees' | 'notes'>('degrees');
+  const [twoStringSort, setTwoStringSort] = useState<TwoStringPatternSortMode>('degree');
   const [tonicPitchClass, setTonicPitchClass] = useState(9);
   const scaleSearchRef = useRef<ScaleSearchComboboxHandle>(null);
 
@@ -152,12 +156,19 @@ export default function Scales() {
     if (dIdx != null) {
       const minFret = -1;
       const maxFret = 4;
+      const relabeled = relabelDiatonicPatterns(DIATONIC_TWO_STRING_BASE_PATTERNS, dIdx);
+      const patterns =
+        twoStringSort === 'lowPitch'
+          ? sortTwoStringPatternsByBottomLeftMidiInView(
+              relabeled,
+              minFret,
+              maxFret,
+              5,
+              tonicPitchClass,
+            )
+          : sortTwoStringPatternsByBottomLeftInView(relabeled, minFret, maxFret);
       return {
-        patterns: sortTwoStringPatternsByBottomLeftInView(
-          relabelDiatonicPatterns(DIATONIC_TWO_STRING_BASE_PATTERNS, dIdx),
-          minFret,
-          maxFret,
-        ),
+        patterns,
         stringInterval: 5,
         minFret,
         maxFret,
@@ -169,12 +180,19 @@ export default function Scales() {
     if (pIdx != null) {
       const minFret = -1;
       const maxFret = 3;
+      const relabeled = relabelPentatonicPatterns(PENTATONIC_TWO_STRING_BASE_PATTERNS, pIdx);
+      const patterns =
+        twoStringSort === 'lowPitch'
+          ? sortTwoStringPatternsByBottomLeftMidiInView(
+              relabeled,
+              minFret,
+              maxFret,
+              5,
+              tonicPitchClass,
+            )
+          : sortTwoStringPatternsByBottomLeftInView(relabeled, minFret, maxFret);
       return {
-        patterns: sortTwoStringPatternsByBottomLeftInView(
-          relabelPentatonicPatterns(PENTATONIC_TWO_STRING_BASE_PATTERNS, pIdx),
-          minFret,
-          maxFret,
-        ),
+        patterns,
         stringInterval: 5,
         minFret,
         maxFret,
@@ -183,7 +201,7 @@ export default function Scales() {
       };
     }
     return null;
-  }, [activeSteps]);
+  }, [activeSteps, twoStringSort, tonicPitchClass]);
 
   const cycleStep = (st: number) => {
     if (st === 0) return;
@@ -403,8 +421,17 @@ export default function Scales() {
       {parsed.ok && twoStringSection && (
         <section
           className="min-w-0 max-w-full"
-          aria-label="Two-string patterns"
+          aria-labelledby="scales-two-string-patterns-heading"
         >
+          <div className="mb-3 flex min-w-0 max-w-full flex-wrap items-center justify-between gap-3">
+            <h2
+              id="scales-two-string-patterns-heading"
+              className="min-w-0 text-sm font-semibold uppercase tracking-wide text-gray-600 dark:text-gray-300"
+            >
+              Two-string patterns
+            </h2>
+            <TwoStringPatternSortToggle value={twoStringSort} onChange={setTwoStringSort} />
+          </div>
           <TwoStringPatternGrid
             showTitles={false}
             patterns={twoStringSection.patterns}
