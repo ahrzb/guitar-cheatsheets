@@ -29,12 +29,15 @@ type ChordDiagramProps = {
   hoverMode?: HoverMode | null;
   /** Index into hoverMode for the note on the A string (lowest string in diagram). */
   hoverBassDegreeIdx?: number | null;
+  /** String indices 0..5 whose note is currently sounded (playback highlight). */
+  playbackHighlightStringIndices?: readonly number[] | null;
 };
 
 export default function ChordDiagram({
   chord,
   hoverMode,
   hoverBassDegreeIdx = null,
+  playbackHighlightStringIndices = null,
 }: ChordDiagramProps) {
   const {
     name,
@@ -142,6 +145,9 @@ export default function ChordDiagram({
     return CHORD_DIAGRAM_LABEL_COLORS[lbl] ?? 'bg-gray-500 text-white';
   }
 
+  const playbackRing =
+    'ring-2 ring-amber-500 ring-offset-2 ring-offset-amber-50 z-20 dark:ring-amber-400 dark:ring-offset-gray-950';
+
   return (
     <div className="flex w-max max-w-full min-w-0 flex-col select-none">
       {/* Chord name */}
@@ -160,8 +166,15 @@ export default function ChordDiagram({
               const f = frets[strIdx];
               const isMuted = f === 'x';
               const isOpen  = f === 0;
+              const openPlayback =
+                Boolean(isOpen && playbackHighlightStringIndices?.includes(strIdx));
               return (
-                <div key={strIdx} className="w-8 h-10 flex items-center justify-center gap-0.5">
+                <div
+                  key={strIdx}
+                  className={`relative w-8 h-10 flex items-center justify-center gap-0.5 ${
+                    openPlayback ? `rounded-md ${playbackRing}` : ''
+                  }`}
+                >
                   <span className="w-3 text-right font-mono text-[10px] text-gray-500 dark:text-gray-400">
                     {isMuted ? '×' : isOpen ? 'o' : ''}
                   </span>
@@ -207,6 +220,8 @@ export default function ChordDiagram({
 
                     const isHovered = hoverCell?.strIdx === strIdx && hoverCell?.fretNum === fretNum;
                     const hoverPreview = (!hasDot && isHovered) ? getHoverPreview(strIdx, fretNum) : null;
+                    const playbackHere =
+                      hasDot && playbackHighlightStringIndices?.includes(strIdx);
 
                     return (
                       <div
@@ -219,7 +234,11 @@ export default function ChordDiagram({
                         <div className="absolute inset-x-0 top-1/2 h-[2px] -translate-y-1/2 bg-gray-400 dark:bg-stone-600" />
                         {/* Finger dot */}
                         {hasDot && (
-                          <span className={`relative z-10 flex items-center justify-center w-6 h-6 rounded-full text-[10px] font-bold ${dotFillClass}`}>
+                          <span
+                            className={`relative z-10 flex items-center justify-center w-6 h-6 rounded-full text-[10px] font-bold ${dotFillClass} ${
+                              playbackHere ? playbackRing : ''
+                            }`}
+                          >
                             {dotText}
                           </span>
                         )}

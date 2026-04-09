@@ -1,12 +1,31 @@
-import { useEffect, useMemo, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import {
+  canPlayGuitarPhrase,
+  playGuitarPhrase,
+  type GuitarPhraseSequence,
+  type PlayGuitarPhraseHighlight,
+} from '../audio/guitarPhrase';
+import { unlockAudioContextSync } from '../audio/electricGuitar';
+import { useGuitarAudio } from '../audio/useGuitarAudio';
 import ChordDiagram from '../components/ChordDiagram';
+import {
+  TriadPlaybackInline,
+  useTriadChordPlayback,
+} from '../components/triadChordPlaybackUi';
 import BassOnADegreeCombobox from '../components/BassOnADegreeCombobox';
 import ReferenceScaleSearchCombobox from '../components/ReferenceScaleSearchCombobox';
 import TriadOrganizeCombobox, {
   type TriadOrganizeMode,
 } from '../components/TriadOrganizeCombobox';
 import ShapeFilterFretboard, { type ShapeFilterCols } from '../components/ShapeFilterFretboard';
-import type { ChordDiagramChord, HoverMode } from '../types/chordDiagram';
+import type { AdgTriadShape, ChordDiagramChord, HoverMode } from '../types/chordDiagram';
 import {
   FLAT_SCALE_OPTIONS,
   encodePickerKey,
@@ -46,11 +65,6 @@ const S = [1, 2, 3]; // A · D · G
 type ModeData = HoverMode;
 
 const DEFAULT_TRIADS_SCALE_KEY = encodePickerKey('diatonic', 'church_modes', 'aeolian');
-
-export type AdgTriadShape = ChordDiagramChord & {
-  displayStrings: readonly number[];
-  centered: boolean;
-};
 
 type QualityEntry = {
   name: string;
@@ -438,7 +452,110 @@ function NoScaleScalesHover({
 
 // ── Component ──────────────────────────────────────────────────────────────────
 
+function TriadChordCard({
+  chordForDiagram,
+  hoverMode,
+  hoverBassDegreeIdx,
+  pitchContextLocked,
+  guitarReady,
+  scheduleTriadPhrase,
+  captionTitle,
+  wrapDiagramClass,
+  children,
+}: {
+  chordForDiagram: AdgTriadShape;
+  hoverMode: HoverMode | null;
+  hoverBassDegreeIdx: number | null;
+  pitchContextLocked: boolean;
+  guitarReady: boolean;
+  scheduleTriadPhrase: (
+    sequence: GuitarPhraseSequence,
+    highlight?: PlayGuitarPhraseHighlight,
+  ) => void;
+  captionTitle: string;
+  wrapDiagramClass?: string;
+  /** Caption text; play/arp appear only when `pitchContextLocked` (reference scale + bass on A or group by degree). */
+  children?: ReactNode | null;
+}) {
+  const pb = useTriadChordPlayback(chordForDiagram, guitarReady, scheduleTriadPhrase);
+  const diagram = (
+    <ChordDiagram
+      chord={chordForDiagram}
+      hoverMode={hoverMode}
+      hoverBassDegreeIdx={hoverBassDegreeIdx}
+      playbackHighlightStringIndices={pb.playingStringIndices}
+    />
+  );
+  const hasCaptionText =
+    children != null && children !== false && children !== '';
+  const showPlayback = pitchContextLocked;
+
+  return (
+    <>
+      {wrapDiagramClass ? (
+        <div className={wrapDiagramClass}>{diagram}</div>
+      ) : (
+        diagram
+      )}
+      {hasCaptionText || showPlayback ? (
+        <div
+          className="mt-1 max-w-full min-w-0 pl-1 font-mono text-[11px] leading-snug text-gray-600 dark:text-gray-400"
+          title={captionTitle}
+        >
+          {hasCaptionText ? (
+            <div className="min-w-0 break-words">{children}</div>
+          ) : null}
+          {showPlayback ? (
+            <div className={hasCaptionText ? 'mt-0.5 min-w-0' : 'min-w-0'}>
+              <TriadPlaybackInline {...pb} leadWithSeparator={false} />
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+    </>
+  );
+}
+
 export default function Triads() {
+  const { ready: guitarReady } = useGuitarAudio();
+  const cancelTriadPhraseRef = useRef<(() => void) | null>(null);
+  const triadAudioSessionRef = useRef(0);
+
+  const scheduleTriadPhrase = useCallback(
+    (sequence: GuitarPhraseSequence, highlight?: PlayGuitarPhraseHighlight) => {
+      if (!guitarReady || !canPlayGuitarPhrase(sequence)) return;
+      unlockAudioContextSync();
+      cancelTriadPhraseRef.current?.();
+      const session = ++triadAudioSessionRef.current;
+      cancelTriadPhraseRef.current = playGuitarPhrase({
+        bpm: 72,
+        sequence,
+        gapBeats: 0.06,
+        highlight: highlight
+          ? {
+              onAttack: (p) => {
+                if (session !== triadAudioSessionRef.current) return;
+                highlight.onAttack(p);
+              },
+              onRelease: (p) => {
+                if (session !== triadAudioSessionRef.current) return;
+                highlight.onRelease(p);
+              },
+            }
+          : undefined,
+      });
+    },
+    [guitarReady],
+  );
+
+  useEffect(() => {
+    return () => {
+      triadAudioSessionRef.current += 1;
+      cancelTriadPhraseRef.current?.();
+      cancelTriadPhraseRef.current = null;
+    };
+  }, []);
+
   const [triadScaleKey, setTriadScaleKey] = useState<string | null>(DEFAULT_TRIADS_SCALE_KEY);
   const [filterDeg, setFilterDeg] = useState<number | null>(null); // index into modeData.intervals
   const [maxSpread, setMaxSpread] = useState(6);
@@ -476,6 +593,11 @@ export default function Triads() {
   const modsEnabledCount = useMemo(
     () => QUALITIES.reduce((n, q) => n + (modificationsOn[q.name] ? 1 : 0), 0),
     [modificationsOn],
+  );
+
+  /** Absolute pitch is fixed when a reference mode is set and (group by degree or bass-on-A is chosen). */
+  const pitchContextLocked = Boolean(
+    modeData && (groupBy === 'degree' || filterDeg !== null),
   );
 
   const modificationCounts = useMemo(() => {
@@ -812,16 +934,16 @@ export default function Triads() {
                         return (
                           <div
                             key={`${qn}-${shape.name}-r${rIdx}-a${dIdx}`}
-                            className="flex min-w-0 w-full max-w-full flex-col items-stretch sm:w-fit sm:min-w-[17rem]"
+                            className="flex min-w-0 w-full max-w-full flex-col items-stretch sm:max-w-full sm:w-fit sm:min-w-[17rem]"
                           >
-                            <ChordDiagram
-                              chord={chordForDiagram}
+                            <TriadChordCard
+                              chordForDiagram={chordForDiagram}
                               hoverMode={modeData}
                               hoverBassDegreeIdx={dIdx}
-                            />
-                            <div
-                              className="mt-1 pl-1 font-mono text-[11px] leading-snug text-gray-600 dark:text-gray-400"
-                              title={`${qn} · ${fq} · ${roman} · ${shape.name} · A string ${bassDeg}`}
+                              pitchContextLocked={pitchContextLocked}
+                              guitarReady={guitarReady}
+                              scheduleTriadPhrase={scheduleTriadPhrase}
+                              captionTitle={`${qn} · ${fq} · ${roman} · ${shape.name} · A string ${bassDeg}`}
                             >
                               <span className="font-sans font-semibold text-gray-800 dark:text-gray-200">{qn}</span>
                               <span className="text-gray-400 dark:text-gray-600"> · </span>
@@ -832,7 +954,7 @@ export default function Triads() {
                               <span>{shortVoicing(shape.name)}</span>
                               <span className="text-gray-400 dark:text-gray-600"> · </span>
                               <span>A={bassDeg}</span>
-                            </div>
+                            </TriadChordCard>
                           </div>
                         );
                       })}
@@ -893,19 +1015,18 @@ export default function Triads() {
                       return (
                         <div
                           key={shape.name}
-                          className="flex min-w-0 w-full max-w-full flex-col items-stretch sm:w-fit sm:min-w-[17rem]"
+                          className="flex min-w-0 w-full max-w-full flex-col items-stretch sm:max-w-full sm:w-fit sm:min-w-[17rem]"
                         >
-                          <div className="inline-block max-w-full min-w-0 self-start">
-                            <ChordDiagram
-                              chord={chordForDiagram}
-                              hoverMode={modeData && filterDeg !== null ? modeData : null}
-                              hoverBassDegreeIdx={filterDeg !== null ? filterDeg : null}
-                            />
-                          </div>
-                          {label && modeData && filterDeg !== null && (
-                            <div
-                              className="mt-1 pl-1 font-mono text-[11px] leading-snug text-gray-600 dark:text-gray-400"
-                              title={`${qualityName} · ${formula} · ${label} · ${shape.name} · A string ${modeData.degrees[filterDeg]}`}
+                          {label && modeData && filterDeg !== null ? (
+                            <TriadChordCard
+                              chordForDiagram={chordForDiagram}
+                              hoverMode={modeData}
+                              hoverBassDegreeIdx={filterDeg}
+                              pitchContextLocked={pitchContextLocked}
+                              guitarReady={guitarReady}
+                              scheduleTriadPhrase={scheduleTriadPhrase}
+                              captionTitle={`${qualityName} · ${formula} · ${label} · ${shape.name} · A string ${modeData.degrees[filterDeg]}`}
+                              wrapDiagramClass="inline-block max-w-full min-w-0 self-start"
                             >
                               <span className="font-sans font-semibold text-gray-800 dark:text-gray-200">
                                 {qualityName}
@@ -918,12 +1039,17 @@ export default function Triads() {
                               <span>{shortVoicing(shape.name)}</span>
                               <span className="text-gray-400 dark:text-gray-600"> · </span>
                               <span>A={modeData.degrees[filterDeg]}</span>
-                            </div>
-                          )}
-                          {!modeData && (
-                            <div
-                              className="mt-1 pl-1 font-mono text-[11px] leading-snug text-gray-600 dark:text-gray-400"
-                              title={`${qualityName} · ${formula} · ${shape.name}`}
+                            </TriadChordCard>
+                          ) : !modeData ? (
+                            <TriadChordCard
+                              chordForDiagram={chordForDiagram}
+                              hoverMode={null}
+                              hoverBassDegreeIdx={null}
+                              pitchContextLocked={pitchContextLocked}
+                              guitarReady={guitarReady}
+                              scheduleTriadPhrase={scheduleTriadPhrase}
+                              captionTitle={`${qualityName} · ${formula} · ${shape.name}`}
+                              wrapDiagramClass="inline-block max-w-full min-w-0 self-start"
                             >
                               <span className="font-sans font-semibold text-gray-800 dark:text-gray-200">
                                 {qualityName}
@@ -933,7 +1059,18 @@ export default function Triads() {
                               <span className="text-gray-400 dark:text-gray-600"> · </span>
                               <span>{shortVoicing(shape.name)}</span>
                               <NoScaleScalesHover shape={shape} qualityName={qualityName} />
-                            </div>
+                            </TriadChordCard>
+                          ) : (
+                            <TriadChordCard
+                              chordForDiagram={chordForDiagram}
+                              hoverMode={null}
+                              hoverBassDegreeIdx={null}
+                              pitchContextLocked={pitchContextLocked}
+                              guitarReady={guitarReady}
+                              scheduleTriadPhrase={scheduleTriadPhrase}
+                              captionTitle={`${qualityName} · ${formula} · ${shape.name}`}
+                              wrapDiagramClass="inline-block max-w-full min-w-0 self-start"
+                            />
                           )}
                         </div>
                       );

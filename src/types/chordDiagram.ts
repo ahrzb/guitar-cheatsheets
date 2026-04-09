@@ -17,3 +17,9 @@ export type ChordDiagramChord = {
 
 /** Mode context for hover hints on empty cells. */
 export type HoverMode = { intervals: number[]; degrees: string[] };
+
+/** A·D·G triad voicing on the Triads page (`centered` diagrams). */
+export type AdgTriadShape = ChordDiagramChord & {
+  displayStrings: readonly number[];
+  centered: boolean;
+};
