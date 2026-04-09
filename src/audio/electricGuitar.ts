@@ -94,37 +94,6 @@ export function playMidiNote(midi: number, durationSec: number, when?: number): 
   activeSampler.triggerAttackRelease(note, durationSec, time);
 }
 
-export type MelodicMotifLike = { notes: readonly { midi: number; beats: number }[] };
-
-/**
- * Schedule a motif in sequence using `Tone.now()` as origin unless `startTime` is set.
- * `gapBeats` adds silence (in quarter-note units) after each note.
- */
-export function playMelodicMotif(
-  motif: MelodicMotifLike,
-  bpm: number,
-  options?: { gapBeats?: number; startTime?: number },
-): void {
-  if (!activeSampler?.loaded) return;
-  const secPerQuarter = 60 / bpm;
-  const gapBeats = options?.gapBeats ?? 0.08;
-  const gapSec = gapBeats * secPerQuarter;
-  let t = options?.startTime ?? now();
-
-  for (const n of motif.notes) {
-    if (
-      n.midi < ELECTRIC_GUITAR_LOW_MIDI ||
-      n.midi > ELECTRIC_GUITAR_HIGH_MIDI
-    ) {
-      t += n.beats * secPerQuarter + gapSec;
-      continue;
-    }
-    const durSec = n.beats * secPerQuarter;
-    playMidiNote(n.midi, durSec, t);
-    t += durSec + gapSec;
-  }
-}
-
 export function disposeElectricGuitar(): void {
   activeSampler?.dispose();
   activeSampler = null;

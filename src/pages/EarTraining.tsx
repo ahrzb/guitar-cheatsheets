@@ -1,11 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useGuitarAudio } from '../audio/useGuitarAudio';
-import {
-  ELECTRIC_GUITAR_HIGH_MIDI,
-  ELECTRIC_GUITAR_LOW_MIDI,
-  playMelodicMotif,
-  playMidiNote,
-} from '../audio/electricGuitar';
+import { ELECTRIC_GUITAR_HIGH_MIDI, ELECTRIC_GUITAR_LOW_MIDI } from '../audio/electricGuitar';
+import { playGuitarPhrase } from '../audio/guitarPhrase';
 import {
   EAR_TRAINING_PHRASE_QUARTERS,
   EAR_TRAINING_SCALE_PRESETS,
@@ -35,6 +31,8 @@ function emptyAnswerSlots(): (FretboardAnswerEntry | null)[] {
 
 const DEFAULT_BPM = 72;
 const REFERENCE_NOTE_DURATION_SEC = 1.25;
+/** At 60 BPM, one quarter-note beat lasts one second — `beats` matches wall-clock duration. */
+const BPM_FOR_SECOND_DURATIONS = 60;
 
 export default function EarTraining() {
   const { ready, loadError } = useGuitarAudio();
@@ -97,16 +95,24 @@ export default function EarTraining() {
 
   const playPhrase = useCallback(() => {
     if (!currentMotif) return;
-    playMelodicMotif(currentMotif, bpm);
+    playGuitarPhrase({ bpm, sequence: currentMotif.notes });
   }, [currentMotif, bpm]);
 
   const playReferenceNote = useCallback(() => {
     if (referenceMidi == null) return;
-    playMidiNote(referenceMidi, REFERENCE_NOTE_DURATION_SEC);
+    playGuitarPhrase({
+      bpm: BPM_FOR_SECOND_DURATIONS,
+      sequence: [{ midi: referenceMidi, beats: REFERENCE_NOTE_DURATION_SEC }],
+      gapBeats: 0,
+    });
   }, [referenceMidi]);
 
   const playFretNote = useCallback((midi: number) => {
-    playMidiNote(midi, 0.38);
+    playGuitarPhrase({
+      bpm: BPM_FOR_SECOND_DURATIONS,
+      sequence: [{ midi, beats: 0.38 }],
+      gapBeats: 0,
+    });
   }, []);
 
   const placeAtActiveSlot = useCallback(

@@ -35,7 +35,7 @@ function pick<T>(arr: readonly T[]): T {
 
 /**
  * Random walk in MIDI space with bounded leaps and rhythmic variety.
- * Pure data — use `playMelodicMotif` (or similar) for audio.
+ * Pure data — use `playGuitarPhrase` from `./guitarPhrase` for playback.
  */
 export function generateMelodicMotif(options: GenerateMotifOptions = {}): MelodicMotif {
   const low = options.lowMidi ?? ELECTRIC_GUITAR_LOW_MIDI;
