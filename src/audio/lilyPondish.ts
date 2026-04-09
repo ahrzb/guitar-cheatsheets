@@ -1,22 +1,26 @@
 /**
  * Minimal LilyPond-inspired note grammar for sequencing guitar playback.
  *
- * - Tokens are whitespace-separated.
+ * - Tokens are mostly whitespace-separated; **chords** are one bracketed group: `<…>duration`.
  * - Pitch: lowercase a–g, optional accidental (`is` / `es` like LilyPond, or `#` / `b`),
  *   optional octave marks: `'` up, `,` down. Middle C is written `c'` (MIDI 60).
+ * - **Chord:** `<` then one or more pitch-only tokens (spaces optional), then `>`, then duration like a single note. Example: `<c' e' g'>4` (C major on quarter notes).
  * - Duration: optional digits after pitch (`4` = quarter = 1 beat, `8` = eighth, `2` = half …)
  *   and optional dot (`4.` = dotted quarter). Omitted duration repeats the previous one (default 4).
  * - Rest: `r` with the same duration rules, e.g. `r8` or `r` after a `4` was set.
  *
- * Examples: `c'4 d'4 e'4 f'4` · `a'8 g'8 fis'4` · `bes'2 r4`
+ * Examples: `c'4 d'4 e'4 f'4` · `a'8 g'8 fis'4` · `bes'2 r4` · `<g' b' d''>2`
  */
 
 import { ELECTRIC_GUITAR_HIGH_MIDI, ELECTRIC_GUITAR_LOW_MIDI } from './electricGuitar';
 
-/** One sounded or silent timestep. `midi: null` is a rest (time advances, no note). */
+/**
+ * One rhythmic step. `midis` empty = rest (time advances). One MIDI = single note.
+ * Several = chord (simultaneous).
+ */
 export type LilyRhythmEvent = {
   beats: number;
-  midi: number | null;
+  midis: readonly number[];
 };
 
 const NOTE_PC: Record<string, number> = {
@@ -103,34 +107,98 @@ function parseDurationSuffix(s: string, lastDen: number): {
   denominator: number;
   dotted: boolean;
   rest: string;
+  consumedLen: number;
 } {
   const m = s.match(/^(\d+)(\.)?/);
   if (!m) {
-    return { denominator: lastDen, dotted: false, rest: s };
+    return { denominator: lastDen, dotted: false, rest: s, consumedLen: 0 };
   }
+  const len = m[0]!.length;
   return {
     denominator: parseInt(m[1]!, 10),
     dotted: !!m[2],
-    rest: s.slice(m[0]!.length),
+    rest: s.slice(len),
+    consumedLen: len,
   };
 }
 
+/** Pitch only (letter + accidental + octave marks). No duration digits. */
+function parsePitchOnlyToMidi(raw: string): number {
+  const token = raw.trim().toLowerCase();
+  if (!token.length) {
+    throw new Error('LilyPondish: empty pitch inside chord');
+  }
+  const letter = token[0];
+  if (letter == null || !/^[a-g]$/.test(letter)) {
+    throw new Error(`LilyPondish: expected pitch inside chord, got "${raw}"`);
+  }
+  const { pcDelta, apostrophes, commas, rest: afterAcc } = parseAccidentalAndOctave(token.slice(1));
+  if (afterAcc.length > 0) {
+    throw new Error(`LilyPondish: duration not allowed inside chord bracket: "${raw}"`);
+  }
+  const basePc = NOTE_PC[letter];
+  if (basePc === undefined) throw new Error(`LilyPondish: bad letter in "${raw}"`);
+  const pc = (((basePc + pcDelta) % 12) + 12) % 12;
+  return midiForLetterPc(pc, apostrophes, commas);
+}
+
+function clipMidisToGuitarRange(midis: readonly number[]): readonly number[] {
+  const ok = midis.filter(
+    (m) => m >= ELECTRIC_GUITAR_LOW_MIDI && m <= ELECTRIC_GUITAR_HIGH_MIDI,
+  );
+  if (ok.length !== midis.length) {
+    return [];
+  }
+  return ok;
+}
+
 /**
- * Parse a fragment into events with literal MIDI for each note (only rests use `midi: null`).
- * Does not clip to the guitar range — use for validation / “can this be played as written?”.
+ * Parse a fragment into events (literal MIDI per step). Rests use `midis: []`.
+ * Chords use several midis at once. Does not clip to the guitar range.
  */
 export function parseLilyPondishFragmentAsWritten(fragment: string): LilyRhythmEvent[] {
-  const tokens = fragment
-    .trim()
-    .split(/\s+/)
-    .map((t) => t.trim())
-    .filter(Boolean);
-
+  const s = fragment.trim();
   const out: LilyRhythmEvent[] = [];
   let lastDen = 4;
+  let i = 0;
 
-  for (const raw of tokens) {
+  const skipWs = (): void => {
+    while (i < s.length && /\s/.test(s[i]!)) i++;
+  };
+
+  while (true) {
+    skipWs();
+    if (i >= s.length) break;
+
+    if (s[i] === '<') {
+      const end = s.indexOf('>', i);
+      if (end < 0) {
+        throw new Error('LilyPondish: unclosed chord `<`');
+      }
+      const inner = s.slice(i + 1, end);
+      const parts = inner
+        .split(/\s+/)
+        .map((p) => p.trim())
+        .filter(Boolean);
+      if (parts.length === 0) {
+        throw new Error('LilyPondish: empty chord');
+      }
+      const midis = parts.map((p) => parsePitchOnlyToMidi(p.toLowerCase()));
+      i = end + 1;
+      skipWs();
+      const { denominator, dotted, consumedLen } = parseDurationSuffix(s.slice(i), lastDen);
+      i += consumedLen;
+      lastDen = denominator;
+      out.push({ beats: durationToBeats(denominator, dotted), midis });
+      continue;
+    }
+
+    let j = i;
+    while (j < s.length && !/\s/.test(s[j]!)) j++;
+    const raw = s.slice(i, j);
+    i = j;
     const token = raw.toLowerCase();
+
     if (token.startsWith('r')) {
       const after = token.slice(1);
       const { denominator, dotted, rest } = parseDurationSuffix(after, lastDen);
@@ -138,13 +206,13 @@ export function parseLilyPondishFragmentAsWritten(fragment: string): LilyRhythmE
         throw new Error(`LilyPondish: junk after rest token "${raw}": "${rest}"`);
       }
       lastDen = denominator;
-      out.push({ beats: durationToBeats(denominator, dotted), midi: null });
+      out.push({ beats: durationToBeats(denominator, dotted), midis: [] });
       continue;
     }
 
     const letter = token[0];
     if (letter == null || !/^[a-g]$/.test(letter)) {
-      throw new Error(`LilyPondish: expected note or rest, got "${raw}"`);
+      throw new Error(`LilyPondish: expected note, rest, or chord, got "${raw}"`);
     }
 
     const { pcDelta, apostrophes, commas, rest: afterAcc } = parseAccidentalAndOctave(token.slice(1));
@@ -159,20 +227,19 @@ export function parseLilyPondishFragmentAsWritten(fragment: string): LilyRhythmE
     lastDen = denominator;
 
     const midi = midiForLetterPc(pc, apostrophes, commas);
-    out.push({ beats: durationToBeats(denominator, dotted), midi });
+    out.push({ beats: durationToBeats(denominator, dotted), midis: [midi] });
   }
 
   return out;
 }
 
 /**
- * Parse a whitespace-separated fragment into rhythmic events (quarter-note beat units).
- * Notes outside the guitar MIDI window are turned into time-only steps (`midi: null`), same as playback.
+ * Parse into rhythmic events (quarter-note beat units).
+ * Any MIDI outside the guitar window makes that whole step silent (empty `midis`), same as playback.
  */
 export function parseLilyPondishFragment(fragment: string): LilyRhythmEvent[] {
-  return parseLilyPondishFragmentAsWritten(fragment).map((e) =>
-    e.midi != null && (e.midi < ELECTRIC_GUITAR_LOW_MIDI || e.midi > ELECTRIC_GUITAR_HIGH_MIDI)
-      ? { beats: e.beats, midi: null }
-      : e,
-  );
+  return parseLilyPondishFragmentAsWritten(fragment).map((e) => ({
+    beats: e.beats,
+    midis: clipMidisToGuitarRange(e.midis),
+  }));
 }

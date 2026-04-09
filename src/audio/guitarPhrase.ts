@@ -1,7 +1,7 @@
 /**
- * Electric-guitar playback through `playGuitarPhrase`: tempo (`bpm`) plus a Lily string or `{ midi, beats }[]`
- * (quarter-note beats at that tempo). For a one-off pitch with duration in **seconds**, use `bpm: 60`
- * so each beat lasts one second (`beats: 0.5` → half a second).
+ * Electric-guitar playback through `playGuitarPhrase`: tempo (`bpm`) plus a Lily string or explicit rows
+ * `{ midi, beats }[]` / `{ midis, beats }[]`. Lily **chords** use angle brackets: `<c' e' g'>4`.
+ * Quarter-note beats at `bpm`. For duration in **seconds**, use `bpm: 60` so `beats` matches seconds.
  *
  * Range checks live here; MIDI bounds for scales/UI live on `electricGuitar`.
  */
@@ -20,12 +20,15 @@ import {
 } from './lilyPondish';
 import type { MotifNote } from './melodicMotif';
 
-export type GuitarPhraseSequence = string | readonly MotifNote[];
+/** One step: single pitch (`MotifNote`) or simultaneous chord tones. */
+export type GuitarPhraseNote = MotifNote | { beats: number; midis: readonly number[] };
+
+export type GuitarPhraseSequence = string | readonly GuitarPhraseNote[];
 
 export type PlayGuitarPhraseOptions = {
   /** Quarter-note tempo (metronome BPM in 4/4). At 60 BPM, `beats` numerically equals duration in seconds. */
   bpm: number;
-  /** LilyPond-ish fragment (whitespace-separated tokens) or explicit MIDI sequence. */
+  /** Lily fragment, or `{ midi, beats }` / `{ midis, beats }` rows. */
   sequence: GuitarPhraseSequence;
   /** Absolute start time on Tone’s clock (seconds); default: now. */
   startTime?: number;
@@ -43,13 +46,18 @@ export function isPhraseWithinGuitarRange(sequence: GuitarPhraseSequence): boole
     if (typeof sequence === 'string') {
       return parseLilyPondishFragmentAsWritten(sequence).every(
         (e) =>
-          e.midi == null ||
-          (e.midi >= ELECTRIC_GUITAR_LOW_MIDI && e.midi <= ELECTRIC_GUITAR_HIGH_MIDI),
+          e.midis.length === 0 ||
+          e.midis.every(
+            (m) => m >= ELECTRIC_GUITAR_LOW_MIDI && m <= ELECTRIC_GUITAR_HIGH_MIDI,
+          ),
       );
     }
-    return sequence.every(
-      (n) => n.midi >= ELECTRIC_GUITAR_LOW_MIDI && n.midi <= ELECTRIC_GUITAR_HIGH_MIDI,
-    );
+    return sequence.every((n) => {
+      const midis = 'midis' in n ? n.midis : [n.midi];
+      return midis.every(
+        (m) => m >= ELECTRIC_GUITAR_LOW_MIDI && m <= ELECTRIC_GUITAR_HIGH_MIDI,
+      );
+    });
   } catch {
     return false;
   }
@@ -70,20 +78,28 @@ export function canPlayGuitarPhrase(sequence?: GuitarPhraseSequence): boolean {
   return isElectricGuitarReady() && isPhraseWithinGuitarRange(sequence);
 }
 
+function clipMidis(midis: readonly number[]): readonly number[] {
+  const ok = midis.filter(
+    (m) => m >= ELECTRIC_GUITAR_LOW_MIDI && m <= ELECTRIC_GUITAR_HIGH_MIDI,
+  );
+  if (ok.length !== midis.length) return [];
+  return ok;
+}
+
 function normalizeToEvents(sequence: GuitarPhraseSequence): LilyRhythmEvent[] {
   if (typeof sequence === 'string') {
     return parseLilyPondishFragment(sequence);
   }
-  return sequence.map((n) => ({
-    beats: n.beats,
-    midi:
-      n.midi < ELECTRIC_GUITAR_LOW_MIDI || n.midi > ELECTRIC_GUITAR_HIGH_MIDI ? null : n.midi,
-  }));
+  return sequence.map((n) => {
+    const raw = 'midis' in n ? n.midis : [n.midi];
+    return { beats: n.beats, midis: clipMidis(raw) };
+  });
 }
 
 /**
  * Schedule notes in order: each entry uses `beats` as length in quarter-note units
- * at `bpm`; `midi === null` advances time only (rest or out-of-range).
+ * at `bpm`. Empty `midis` advances time only (rest or fully out-of-range).
+ * Chord tones share the same start time.
  */
 export function playGuitarPhrase(options: PlayGuitarPhraseOptions): void {
   if (!isElectricGuitarReady()) return;
@@ -94,12 +110,14 @@ export function playGuitarPhrase(options: PlayGuitarPhraseOptions): void {
   let t = startTime ?? now();
 
   for (const ev of events) {
-    if (ev.midi != null) {
-      const durSec = ev.beats * secPerQuarter;
-      playMidiNote(ev.midi, durSec, t);
+    const durSec = ev.beats * secPerQuarter;
+    if (ev.midis.length > 0) {
+      for (const m of ev.midis) {
+        playMidiNote(m, durSec, t);
+      }
       t += durSec + gapSec;
     } else {
-      t += ev.beats * secPerQuarter + gapSec;
+      t += durSec + gapSec;
     }
   }
 }
