@@ -1,0 +1,126 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Guitar Cheatsheets">
+  <style>
+    <![CDATA[
+    .pwa-icon__light { display: block; }
+    .pwa-icon__dark { display: none; }
+    @media (prefers-color-scheme: dark) {
+      .pwa-icon__light { display: none; }
+      .pwa-icon__dark { display: block; }
+    }
+    ]]>
+  </style>
+  <g class="pwa-icon__light">
+    <defs>
+      <linearGradient id="pwa-bg-l" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#ffffff"/>
+        <stop offset="45%" stop-color="#faf5ff"/>
+        <stop offset="100%" stop-color="#f5f3ff"/>
+      </linearGradient>
+      <linearGradient id="pwa-board-l" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#ede9fe"/>
+        <stop offset="100%" stop-color="#ddd6fe"/>
+      </linearGradient>
+      <linearGradient id="pwa-nut-l" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="#5b21b6"/>
+        <stop offset="100%" stop-color="#4c1d95"/>
+      </linearGradient>
+    </defs>
+    <rect width="512" height="512" rx="112" fill="url(#pwa-bg-l)"/>
+    <rect
+      x="32"
+      y="32"
+      width="448"
+      height="448"
+      rx="88"
+      fill="none"
+      stroke="#c4b5fd"
+      stroke-opacity="0.95"
+      stroke-width="3"
+    />
+    <g transform="translate(256 268)">
+      <rect x="-96" y="-150" width="192" height="300" rx="12" fill="url(#pwa-board-l)" stroke="#8b5cf6" stroke-width="5"/>
+      <rect x="-96" y="-150" width="192" height="18" rx="4" fill="url(#pwa-nut-l)"/>
+      <g stroke="#6d28d9" stroke-width="5.5" stroke-linecap="round">
+        <line x1="-88" y1="-108" x2="88" y2="-108"/>
+        <line x1="-88" y1="-62" x2="88" y2="-62"/>
+        <line x1="-88" y1="-16" x2="88" y2="-16"/>
+        <line x1="-88" y1="30" x2="88" y2="30"/>
+        <line x1="-88" y1="76" x2="88" y2="76"/>
+        <line x1="-88" y1="122" x2="88" y2="122"/>
+      </g>
+      <g stroke="#3b0764" stroke-width="4.5" stroke-linecap="round">
+        <line x1="-66" y1="-148" x2="-66" y2="142"/>
+        <line x1="-40" y1="-148" x2="-40" y2="142"/>
+        <line x1="-14" y1="-148" x2="-14" y2="142"/>
+        <line x1="12" y1="-148" x2="12" y2="142"/>
+        <line x1="38" y1="-148" x2="38" y2="142"/>
+        <line x1="64" y1="-148" x2="64" y2="142"/>
+      </g>
+      <circle cx="-14" cy="-38" r="15" fill="#d97706" stroke="#422006" stroke-width="2"/>
+      <circle cx="38" cy="52" r="13" fill="#2563eb" stroke="#1e3a5f" stroke-width="2"/>
+      <circle cx="-40" cy="98" r="12" fill="#7c3aed" stroke="#3b0764" stroke-width="2"/>
+    </g>
+    <path
+      fill="#7c3aed"
+      d="M256 76c-18 0-32 14-32 32v28c0 6 5 11 11 11h42c6 0 11-5 11-11v-28c0-18-14-32-32-32z"
+    />
+    <rect x="234" y="97" width="44" height="14" rx="3" fill="#5b21b6" opacity="0.95"/>
+  </g>
+  <g class="pwa-icon__dark">
+    <defs>
+      <linearGradient id="pwa-bg-d" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#17141f"/>
+        <stop offset="50%" stop-color="#1f1a2e"/>
+        <stop offset="100%" stop-color="#2a2442"/>
+      </linearGradient>
+      <linearGradient id="pwa-board-d" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#4b3f6e"/>
+        <stop offset="100%" stop-color="#3d3358"/>
+      </linearGradient>
+      <linearGradient id="pwa-nut-d" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="#faf5ff"/>
+        <stop offset="100%" stop-color="#ddd6fe"/>
+      </linearGradient>
+    </defs>
+    <rect width="512" height="512" rx="112" fill="url(#pwa-bg-d)"/>
+    <rect
+      x="32"
+      y="32"
+      width="448"
+      height="448"
+      rx="88"
+      fill="none"
+      stroke="#a78bfa"
+      stroke-opacity="0.45"
+      stroke-width="3"
+    />
+    <g transform="translate(256 268)">
+      <rect x="-96" y="-150" width="192" height="300" rx="12" fill="url(#pwa-board-d)" stroke="#c4b5fd" stroke-width="5"/>
+      <rect x="-96" y="-150" width="192" height="18" rx="4" fill="url(#pwa-nut-d)"/>
+      <g stroke="#9f86ff" stroke-width="5.5" stroke-linecap="round" opacity="0.95">
+        <line x1="-88" y1="-108" x2="88" y2="-108"/>
+        <line x1="-88" y1="-62" x2="88" y2="-62"/>
+        <line x1="-88" y1="-16" x2="88" y2="-16"/>
+        <line x1="-88" y1="30" x2="88" y2="30"/>
+        <line x1="-88" y1="76" x2="88" y2="76"/>
+        <line x1="-88" y1="122" x2="88" y2="122"/>
+      </g>
+      <g stroke="#f5f3ff" stroke-width="4.5" stroke-linecap="round" opacity="0.92">
+        <line x1="-66" y1="-148" x2="-66" y2="142"/>
+        <line x1="-40" y1="-148" x2="-40" y2="142"/>
+        <line x1="-14" y1="-148" x2="-14" y2="142"/>
+        <line x1="12" y1="-148" x2="12" y2="142"/>
+        <line x1="38" y1="-148" x2="38" y2="142"/>
+        <line x1="64" y1="-148" x2="64" y2="142"/>
+      </g>
+      <circle cx="-14" cy="-38" r="15" fill="#fbbf24" stroke="#422006" stroke-width="2"/>
+      <circle cx="38" cy="52" r="13" fill="#60a5fa" stroke="#172554" stroke-width="2"/>
+      <circle cx="-40" cy="98" r="12" fill="#c084fc" stroke="#3b0764" stroke-width="2"/>
+    </g>
+    <path
+      fill="#8b5cf6"
+      d="M256 76c-18 0-32 14-32 32v28c0 6 5 11 11 11h42c6 0 11-5 11-11v-28c0-18-14-32-32-32z"
+    />
+    <rect x="234" y="97" width="44" height="14" rx="3" fill="#c4b5fd" opacity="0.95"/>
+  </g>
+</svg>

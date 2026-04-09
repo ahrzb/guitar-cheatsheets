@@ -4,6 +4,7 @@ import EarTraining from './pages/EarTraining';
 import HotkeysHelp from './pages/HotkeysHelp';
 import Scales from './pages/Scales';
 import Triads from './pages/Triads';
+import AppLogoMark from './components/AppLogoMark';
 import AudioSidebarControls from './components/AudioSidebarControls';
 import ThemeToggle from './components/ThemeToggle';
 import { EarTrainingNavIcon, HelpNavIcon, ScalesNavIcon, TriadsNavIcon } from './components/NavIcons';
@@ -83,12 +84,8 @@ export default function App() {
               open ? 'hidden' : 'flex'
             }`}
           >
-            <span
-              className="z-10 text-lg leading-none"
-              role="img"
-              aria-label="Guitar"
-            >
-              🎸
+            <span className="z-10" aria-label="Guitar Cheatsheets">
+              <AppLogoMark className="h-8 w-8 shrink-0 rounded-md" />
             </span>
             <div
               className="pointer-events-none absolute left-1/2 top-1/2 z-0 -translate-x-1/2 -translate-y-1/2"
@@ -112,8 +109,9 @@ export default function App() {
           <div
             className={`items-center gap-2 px-3 py-2 md:hidden ${open ? 'flex' : 'hidden'}`}
           >
-            <span className="min-w-0 flex-1 truncate text-sm font-bold text-gray-800 dark:text-gray-100">
-              🎸 Guitar Cheatsheets
+            <span className="flex min-w-0 flex-1 items-center gap-2 truncate text-sm font-bold text-gray-800 dark:text-gray-100">
+              <AppLogoMark className="h-8 w-8 shrink-0 rounded-md" />
+              <span className="truncate">Guitar Cheatsheets</span>
             </span>
             <ThemeToggle />
             <button
@@ -135,8 +133,9 @@ export default function App() {
             }`}
           >
             {open && (
-              <span className="min-w-0 truncate text-sm font-bold text-gray-800 dark:text-gray-100">
-                🎸 Guitar Cheatsheets
+              <span className="flex min-w-0 items-center gap-2 truncate text-sm font-bold text-gray-800 dark:text-gray-100">
+                <AppLogoMark className="h-8 w-8 shrink-0 rounded-md" />
+                <span className="truncate">Guitar Cheatsheets</span>
               </span>
             )}
             <button

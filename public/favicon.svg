@@ -1,20 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Guitar Cheatsheets">
   <defs>
     <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#0f0818"/>
-      <stop offset="45%" stop-color="#1a1028"/>
-      <stop offset="100%" stop-color="#2a1850"/>
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="45%" stop-color="#faf5ff"/>
+      <stop offset="100%" stop-color="#f5f3ff"/>
     </linearGradient>
     <linearGradient id="board" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#1e1430"/>
-      <stop offset="100%" stop-color="#281a42"/>
+      <stop offset="0%" stop-color="#ede9fe"/>
+      <stop offset="100%" stop-color="#ddd6fe"/>
     </linearGradient>
     <linearGradient id="nut" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#f5f0ff"/>
-      <stop offset="100%" stop-color="#c4b5fd"/>
+      <stop offset="0%" stop-color="#5b21b6"/>
+      <stop offset="100%" stop-color="#4c1d95"/>
     </linearGradient>
   </defs>
-  <!-- App tile: generous radius reads well on iOS / maskable -->
   <rect width="512" height="512" rx="112" fill="url(#bg)"/>
   <rect
     x="32"
@@ -23,17 +22,14 @@
     height="448"
     rx="88"
     fill="none"
-    stroke="#6b21a8"
-    stroke-opacity="0.35"
-    stroke-width="2"
+    stroke="#c4b5fd"
+    stroke-opacity="0.95"
+    stroke-width="3"
   />
-  <!-- Fretboard -->
   <g transform="translate(256 268)">
-    <rect x="-96" y="-150" width="192" height="300" rx="12" fill="url(#board)" stroke="#5b21b6" stroke-width="3"/>
-    <!-- Nut -->
-    <rect x="-96" y="-150" width="192" height="14" rx="3" fill="url(#nut)"/>
-    <!-- Fret wires -->
-    <g stroke="#4c1d95" stroke-width="3" stroke-linecap="round">
+    <rect x="-96" y="-150" width="192" height="300" rx="12" fill="url(#board)" stroke="#8b5cf6" stroke-width="5"/>
+    <rect x="-96" y="-150" width="192" height="18" rx="4" fill="url(#nut)"/>
+    <g stroke="#6d28d9" stroke-width="5.5" stroke-linecap="round">
       <line x1="-88" y1="-108" x2="88" y2="-108"/>
       <line x1="-88" y1="-62" x2="88" y2="-62"/>
       <line x1="-88" y1="-16" x2="88" y2="-16"/>
@@ -41,8 +37,7 @@
       <line x1="-88" y1="76" x2="88" y2="76"/>
       <line x1="-88" y1="122" x2="88" y2="122"/>
     </g>
-    <!-- Strings -->
-    <g stroke="#e9d5ff" stroke-width="2.25" stroke-linecap="round" opacity="0.92">
+    <g stroke="#3b0764" stroke-width="4.5" stroke-linecap="round">
       <line x1="-66" y1="-148" x2="-66" y2="142"/>
       <line x1="-40" y1="-148" x2="-40" y2="142"/>
       <line x1="-14" y1="-148" x2="-14" y2="142"/>
@@ -50,15 +45,13 @@
       <line x1="38" y1="-148" x2="38" y2="142"/>
       <line x1="64" y1="-148" x2="64" y2="142"/>
     </g>
-    <!-- Scale dots (matches in-app degree colours) -->
-    <circle cx="-14" cy="-38" r="14" fill="#f59e0b"/>
-    <circle cx="38" cy="52" r="12" fill="#3b82f6"/>
-    <circle cx="-40" cy="98" r="11" fill="#a855f7"/>
+    <circle cx="-14" cy="-38" r="15" fill="#d97706" stroke="#422006" stroke-width="2"/>
+    <circle cx="38" cy="52" r="13" fill="#2563eb" stroke="#1e3a5f" stroke-width="2"/>
+    <circle cx="-40" cy="98" r="12" fill="#7c3aed" stroke="#3b0764" stroke-width="2"/>
   </g>
-  <!-- Small headstock hint -->
   <path
-    fill="#4c1d95"
+    fill="#7c3aed"
     d="M256 76c-18 0-32 14-32 32v28c0 6 5 11 11 11h42c6 0 11-5 11-11v-28c0-18-14-32-32-32z"
   />
-  <path fill="#6d28d9" d="M236 100h40v8h-40z" opacity="0.85"/>
+  <rect x="234" y="97" width="44" height="14" rx="3" fill="#5b21b6" opacity="0.95"/>
 </svg>

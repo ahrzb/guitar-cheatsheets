@@ -10,7 +10,16 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg', 'pwa-192.png', 'pwa-512.png'],
+      includeAssets: [
+        'favicon.svg',
+        'logo-app-light.svg',
+        'logo-app-dark.svg',
+        'pwa-icon.svg',
+        'pwa-192.png',
+        'pwa-192-dark.png',
+        'pwa-512.png',
+        'pwa-512-dark.png',
+      ],
       manifest: {
         name: 'Guitar Cheatsheets',
         short_name: 'Guitar CS',
@@ -22,9 +31,22 @@ export default defineConfig({
         start_url: './',
         icons: [
           {
+            src: 'pwa-icon.svg',
+            sizes: '512x512',
+            type: 'image/svg+xml',
+            purpose: 'any',
+          },
+          {
+            src: 'pwa-icon.svg',
+            sizes: '192x192',
+            type: 'image/svg+xml',
+            purpose: 'any',
+          },
+          {
             src: 'pwa-192.png',
             sizes: '192x192',
             type: 'image/png',
+            purpose: 'any',
           },
           {
             src: 'pwa-512.png',
