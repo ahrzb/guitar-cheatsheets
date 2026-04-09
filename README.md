@@ -1,16 +1,38 @@
-# React + Vite
+# Guitar Cheatsheets
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Small **personal** cheat-sheet web app for scales, triads, two-string patterns, and a bit of ear-training workflow — tuned for how I practice guitar.
 
-Currently, two official plugins are available:
+**Live build (Cloudflare Pages):** [https://guitar-cheatsheet.pages.dev](https://guitar-cheatsheet.pages.dev)
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+> Preview deployments get unique URLs (e.g. commit-specific `*.pages.dev` links). The project subdomain above is the usual “main” Pages hostname for this app.
 
-## React Compiler
+## Disclaimer
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+This repo is **for my own use**. Most of the code was written or iterated with **AI assistance** (e.g. Cursor). It is **not** polished product software — expect rough edges, opinionated UX, and changes whenever my practice habits change.
 
-## Expanding the ESLint configuration
+## Features (high level)
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+- **Scales** — seven-string fretboard overview, scale-degree / note-name labels, arpeggio playback with dot highlights, diatonic & pentatonic **two-string pattern** grids (standard + G–B warp), sort patterns **by degree** or **by pitch**.
+- **Triads** — A·D·G voicings, reference-scale context, optional **play** / **arp** (when pitch is locked), shape filters.
+- **Ear training** — separate page for drills (see app routes).
+- **PWA** — installable; theme preference persisted locally.
+
+## Tech
+
+- React 19, Vite 8, TypeScript, Tailwind v4, React Router
+- [Tone.js](https://github.com/Tonejs/Tone.js) for scheduling; electric-guitar samples (e.g. gleitz FluidR3) for playback
+- Deploy: `npm run pages:deploy` → [Cloudflare Pages](https://developers.cloudflare.com/pages/) (`wrangler`)
+
+## Scripts
+
+| Command            | Description                           |
+| ------------------ | ------------------------------------- |
+| `npm run dev`      | Local dev server                      |
+| `npm run build`    | Production build to `dist/`            |
+| `npm run typecheck`| `tsc --noEmit`                         |
+| `npm test`         | Vitest                                 |
+| `npm run pages:deploy` | Build + deploy to Cloudflare Pages |
+
+## License
+
+[MIT](LICENSE) — Copyright (c) 2026 AmirHossein Roozbahani.
