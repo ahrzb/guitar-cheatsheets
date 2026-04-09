@@ -1,7 +1,11 @@
 /**
- * Modal rotation: same pitch-class collection, new root and interval spelling from tonic.
- * Next: treat 2nd scale degree as new root (−sorted[1] to intervals, +sorted[1] to tonic PC).
- * Prev: treat highest step as new “zero” anchor (−sorted[n−1] to intervals, −sorted[1] to tonic PC).
+ * Modal rotation of the interval pattern relative to a fixed tonic pitch.
+ * Next: treat the 2nd scale degree as the new degree 1 in interval space (e.g. major → dorian).
+ * Prev: treat the highest step as the new degree-1 anchor.
+ *
+ * `tonicDelta` is how much you would add to tonic pitch class to keep the same pitch-class set
+ * on the fretboard; the Scales page does not apply it, so the root pitch stays fixed and the
+ * highlighted notes change with the mode.
  */
 export function rotateScaleMode(
   activeSet: Set<number>,

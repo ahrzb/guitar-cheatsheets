@@ -58,7 +58,11 @@ export default function FretboardLabelModeToggle({
         type="button"
         role="radio"
         aria-checked={value === 'notes'}
-        title={isMinimal ? 'Show note names (uses tonic below)' : 'Show pitch names using the tonic below'}
+        title={
+          isMinimal
+            ? 'Show note names (uses key from the scale strip)'
+            : 'Show pitch names using the key from the scale strip'
+        }
         className={btn(value === 'notes')}
         onClick={() => onChange('notes')}
       >

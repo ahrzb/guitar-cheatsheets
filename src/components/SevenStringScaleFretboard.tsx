@@ -5,21 +5,26 @@ import {
   SEVEN_STRING_NAMES_HIGH_TO_LOW,
   SEVEN_STRING_OPEN_PC_HIGH_TO_LOW,
 } from '../utils/sevenStringTuning';
+import FretboardHorizontalScroll from './FretboardHorizontalScroll';
 
 /**
  * Same idea as TwoStringFretboard: a vertical fret line, then a “cell” where the
  * note sits in the middle — not on the wire.
+ *
+ * Pocket width matches the old 0–12 neck;boardW grows for 0–24 so cells stay readable.
  */
+const SEVEN_REF_POCKETS = 13;
+const SEVEN_REF_BOARD_W = 760;
+
 function buildLayout(maxFret: number) {
   const numStrings = 7;
   const nutX = 44;
-  const boardW = 760;
+  const pocketW = SEVEN_REF_BOARD_W / SEVEN_REF_POCKETS;
+  const numPockets = maxFret + 1;
+  const boardW = pocketW * numPockets;
   const topY = 28;
   const stringGap = 32;
   const ys = Array.from({ length: numStrings }, (_, s) => topY + s * stringGap);
-
-  const numPockets = maxFret + 1;
-  const pocketW = boardW / numPockets;
 
   /** Center of fret pocket f (0 = open, …, maxFret). */
   const cellCenterX = (fret: number) => nutX + (fret + 0.5) * pocketW;
@@ -69,7 +74,7 @@ export default function SevenStringScaleFretboard({
   contextIntervals = [],
   contextIntervalToDegree = {} as Record<number, string>,
   showNoteNames = false,
-  maxFret = 12,
+  maxFret = 24,
 }: SevenStringScaleFretboardProps) {
   const layout = buildLayout(maxFret);
   const {
@@ -217,21 +222,16 @@ export default function SevenStringScaleFretboard({
   );
 
   return (
-    <div className="w-full min-w-0 max-w-full [contain:inline-size]">
-      {/* Aspect box fixes flex overflow: SVG width:100% + height:auto often ignores parent width. */}
-      <div
-        className="relative w-full min-w-0 max-w-full overflow-hidden rounded-lg border border-stone-300 bg-amber-50 dark:border-stone-600 dark:bg-gray-900/60"
-        style={{ aspectRatio: `${vbW} / ${vbH}` }}
+    <FretboardHorizontalScroll>
+      <svg
+        viewBox={`0 0 ${vbW} ${vbH}`}
+        width={vbW}
+        height={vbH}
+        preserveAspectRatio="xMidYMid meet"
+        className="block shrink-0"
+        role="img"
+        aria-label="Seven-string fretboard with scale tones"
       >
-        <svg
-          viewBox={`0 0 ${vbW} ${vbH}`}
-          width="100%"
-          height="100%"
-          preserveAspectRatio="xMidYMid meet"
-          className="absolute inset-0 block h-full w-full"
-          role="img"
-          aria-label="Seven-string fretboard with scale tones"
-        >
           <rect
             x={0}
             y={0}
@@ -268,8 +268,7 @@ export default function SevenStringScaleFretboard({
               {fret}
             </text>
           ))}
-        </svg>
-      </div>
-    </div>
+      </svg>
+    </FretboardHorizontalScroll>
   );
 }

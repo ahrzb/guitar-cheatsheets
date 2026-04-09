@@ -1,10 +1,11 @@
-import { useMemo, useState } from 'react';
-import { NavLink, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { NavLink, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import EarTraining from './pages/EarTraining';
+import HotkeysHelp from './pages/HotkeysHelp';
 import Scales from './pages/Scales';
 import Triads from './pages/Triads';
 import ThemeToggle from './components/ThemeToggle';
-import { EarTrainingNavIcon, ScalesNavIcon, TriadsNavIcon } from './components/NavIcons';
+import { EarTrainingNavIcon, HelpNavIcon, ScalesNavIcon, TriadsNavIcon } from './components/NavIcons';
 
 const navItems = [
   { to: '/scales', label: 'Scales', Icon: ScalesNavIcon },
@@ -15,11 +16,40 @@ const navItems = [
 export default function App() {
   const [open, setOpen] = useState(true);
   const { pathname } = useLocation();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    const isTextField = (el: EventTarget | null) => {
+      if (!(el instanceof HTMLElement)) return false;
+      if (el.isContentEditable) return true;
+      const tag = el.tagName;
+      return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
+      if (isTextField(e.target)) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (!(e.shiftKey && e.code === 'Slash')) return;
+      e.preventDefault();
+      if (pathname === '/help/hotkeys') {
+        navigate(-1);
+      } else {
+        navigate('/help/hotkeys');
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [navigate, pathname]);
 
   const currentNav = useMemo(() => {
-    const hit =
-      navItems.find((n) => pathname === n.to || pathname.startsWith(`${n.to}/`)) ?? navItems[0];
-    return hit;
+    if (pathname === '/help/hotkeys') {
+      return { to: '/help/hotkeys' as const, label: 'Shortcuts', Icon: HelpNavIcon };
+    }
+    return (
+      navItems.find((n) => pathname === n.to || pathname.startsWith(`${n.to}/`)) ?? navItems[0]
+    );
   }, [pathname]);
   const CurrentPageIcon = currentNav.Icon;
 
@@ -166,6 +196,7 @@ export default function App() {
           <Route path="/scales" element={<Scales />} />
           <Route path="/triads" element={<Triads />} />
           <Route path="/ear" element={<EarTraining />} />
+          <Route path="/help/hotkeys" element={<HotkeysHelp />} />
         </Routes>
       </main>
     </div>

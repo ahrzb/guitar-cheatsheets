@@ -1,5 +1,15 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import {
+  forwardRef,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from 'react';
 import type { FlatScaleOption } from '../data/scaleHierarchy';
+import { parseScaleSearchCommand } from '../utils/scaleSearchCommand';
 import { filterFlatScaleOptions } from '../utils/scaleSearchFilter';
 import { ScaleDegreeChips } from './ScaleDegreeChips';
 
@@ -8,30 +18,51 @@ type ScaleSearchComboboxProps = {
   isCustom: boolean;
   customLabel?: string;
   flatOptions: FlatScaleOption[];
-  onPick: (value: string) => void;
+  onPick: (value: string, tonicPitchClass?: number) => void;
   containerClassName?: string;
   compact?: boolean;
   showSelectionCaption?: boolean;
   inputAriaLabel?: string;
 };
 
+export type ScaleSearchComboboxHandle = {
+  /** Open the list and focus the search field. */
+  focusPicker: () => void;
+};
+
 /** Searchable scale picker: native-select-style trigger; search + degree-colored rows in the list. */
-export default function ScaleSearchCombobox({
-  value,
-  isCustom,
-  customLabel = 'Custom (edited degrees)',
-  flatOptions,
-  onPick,
-  containerClassName = 'relative w-full max-w-xl',
-  compact = false,
-  showSelectionCaption = true,
-  inputAriaLabel = 'Search or choose a scale',
-}: ScaleSearchComboboxProps) {
+const ScaleSearchCombobox = forwardRef<ScaleSearchComboboxHandle, ScaleSearchComboboxProps>(
+  function ScaleSearchCombobox(
+    {
+      value,
+      isCustom,
+      customLabel = 'Custom (edited degrees)',
+      flatOptions,
+      onPick,
+      containerClassName = 'relative w-full max-w-xl',
+      compact = false,
+      showSelectionCaption = true,
+      inputAriaLabel = 'Search or choose a scale',
+    },
+    ref,
+  ) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [highlight, setHighlight] = useState(0);
   const containerRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      focusPicker: () => {
+        setQuery('');
+        setOpen(true);
+        requestAnimationFrame(() => searchInputRef.current?.focus());
+      },
+    }),
+    [],
+  );
 
   const selectedOption = useMemo(
     () => flatOptions.find((o: FlatScaleOption) => o.value === value),
@@ -40,9 +71,11 @@ export default function ScaleSearchCombobox({
 
   const displayLabel = isCustom ? customLabel : selectedOption?.label ?? 'Choose a scale…';
 
+  const parsedQuery = useMemo(() => parseScaleSearchCommand(query), [query]);
+
   const filtered = useMemo(
-    () => filterFlatScaleOptions(flatOptions, query),
-    [flatOptions, query],
+    () => filterFlatScaleOptions(flatOptions, parsedQuery.scaleSearchQuery),
+    [flatOptions, parsedQuery.scaleSearchQuery],
   );
 
   useEffect(() => {
@@ -71,11 +104,16 @@ export default function ScaleSearchCombobox({
 
   const commitPick = useCallback(
     (opt: FlatScaleOption) => {
-      onPick(opt.value);
+      const { tonicPitchClass } = parseScaleSearchCommand(query);
+      if (tonicPitchClass !== null) {
+        onPick(opt.value, tonicPitchClass);
+      } else {
+        onPick(opt.value);
+      }
       setOpen(false);
       setQuery('');
     },
-    [onPick],
+    [onPick, query],
   );
 
   const onSearchKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -175,7 +213,7 @@ export default function ScaleSearchCombobox({
               aria-controls={listId}
               aria-autocomplete="list"
               autoComplete="off"
-              placeholder="Search by name, family, mode…"
+              placeholder="Name, family, mode… or e.g. F# · F#m · C dorian"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={onSearchKeyDown}
@@ -196,6 +234,16 @@ export default function ScaleSearchCombobox({
             {filtered.map((opt: FlatScaleOption, i: number) => {
               const prev = filtered[i - 1];
               const showGroup = i === 0 || (prev != null && opt.groupLabel !== prev.groupLabel);
+              const tonicHint =
+                parsedQuery.tonicLabel != null ? (
+                  <span className="mt-1.5 block text-[11px] leading-snug text-sky-700 dark:text-sky-400">
+                    Root → {parsedQuery.tonicLabel}; also selects this scale.
+                  </span>
+                ) : null;
+              const pickAria =
+                parsedQuery.tonicLabel != null
+                  ? `${opt.label}. Sets root to ${parsedQuery.tonicLabel} and this scale.`
+                  : undefined;
               return (
                 <li key={opt.value} className="list-none">
                   {showGroup && (
@@ -207,6 +255,7 @@ export default function ScaleSearchCombobox({
                     type="button"
                     role="option"
                     aria-selected={value === opt.value}
+                    aria-label={pickAria}
                     className={`
                       flex w-full items-start gap-2 px-3 py-2.5 text-left transition-colors
                       ${i === highlight ? 'bg-stone-100 dark:bg-gray-800' : 'hover:bg-stone-50 dark:hover:bg-gray-800/80'}
@@ -228,6 +277,7 @@ export default function ScaleSearchCombobox({
                       <span className="mt-1 block">
                         <ScaleDegreeChips steps={opt.steps} />
                       </span>
+                      {tonicHint}
                     </span>
                   </button>
                 </li>
@@ -238,4 +288,7 @@ export default function ScaleSearchCombobox({
       )}
     </div>
   );
-}
+  },
+);
+
+export default ScaleSearchCombobox;

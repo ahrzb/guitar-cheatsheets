@@ -4,6 +4,7 @@
  */
 
 import { stepsMatchSet } from '../data/scaleHierarchy';
+import { DEGREE_SEMITONES } from './musicDegrees';
 
 const MINOR_PENT_ST: Record<string, number> = {
   '1': 0,
@@ -292,4 +293,75 @@ export function matchPentatonicModeIndex(activeSet: Set<number>): number | null 
     if (stepsMatchSet(intervals, activeSet)) return i;
   }
   return null;
+}
+
+function parsePatternCell(cell: string | undefined): { degree: string; isContext: boolean } | null {
+  if (cell == null || cell === '.' || cell === '') return null;
+  const isContext = cell.startsWith('[') && cell.endsWith(']');
+  const degree = isContext ? cell.slice(1, -1) : cell;
+  return { degree, isContext };
+}
+
+/**
+ * Semitone offset of the first pattern degree on the bottom (low) string when scanning frets
+ * left→right over the same visible range as `TwoStringFretboard` — i.e. the scale degree of the
+ * bottom-left “anchor” note in the box (skipping empty cells and context / bracketed cells).
+ */
+export function twoStringPatternBottomLeftDegreeSemitone(
+  pattern: Pick<TwoStringPattern, 'strings'>,
+  minFret: number | null,
+  maxFret: number | null,
+): number {
+  const strings = pattern.strings;
+  const row0 = strings[0];
+  const row1 = strings[1];
+  if (!row0 || !row1) return 999;
+
+  const zeroIndex = row0.findIndex(
+    (_, i) =>
+      [0, 1].some((si) => {
+        const c = strings[si]?.[i];
+        return Boolean(c && c !== '.');
+      }) &&
+      [0, 1].every((si) => {
+        const c = strings[si]?.[i];
+        return !(c?.startsWith('[') && c?.endsWith(']'));
+      }),
+  );
+  if (zeroIndex === -1) return 999;
+
+  const patternByFret: Record<number, number> = {};
+  row0.forEach((_: string, fi: number) => {
+    patternByFret[fi - zeroIndex] = fi;
+  });
+
+  const patternMin = -zeroIndex;
+  const patternMax = row0.length - 1 - zeroIndex;
+  const visMin = minFret != null ? minFret : patternMin;
+  const visMax = maxFret != null ? maxFret : patternMax;
+
+  for (let fret = visMin; fret <= visMax; fret++) {
+    const fi = patternByFret[fret];
+    if (fi === undefined) continue;
+    const parsed = parsePatternCell(row1[fi]);
+    if (!parsed || parsed.isContext) continue;
+    const st = DEGREE_SEMITONES[parsed.degree];
+    if (st === undefined) continue;
+    return st;
+  }
+
+  return 999;
+}
+
+/** Stable order for Scales two-string grid: lowest bottom-string anchor degree in the visible box first. */
+export function sortTwoStringPatternsByBottomLeftInView<T extends Pick<TwoStringPattern, 'strings'>>(
+  patterns: T[],
+  minFret: number | null,
+  maxFret: number | null,
+): T[] {
+  return [...patterns].sort(
+    (a, b) =>
+      twoStringPatternBottomLeftDegreeSemitone(a, minFret, maxFret) -
+      twoStringPatternBottomLeftDegreeSemitone(b, minFret, maxFret),
+  );
 }

@@ -8,6 +8,7 @@ import {
   type FretboardAnswerEntry,
   midiForStringFretHighToLow,
 } from '../utils/dictationSixStringTuning';
+import FretboardHorizontalScroll from './FretboardHorizontalScroll';
 
 /** Match `SevenStringScaleFretboard`: solid scale dots + slate “context” outline dots. */
 const SCALE_NOTE_DOT_FILL = '#d97706';
@@ -30,14 +31,18 @@ export type DictationSixStringFretboardProps = {
   intervalToDegree?: Readonly<Record<number, string>>;
 };
 
+/** Match prior 0–12 neck density: pocket width from 13 columns over a fixed reference width. */
+const SIX_REF_POCKETS = 13;
+const SIX_REF_BOARD_W = 640;
+
 function buildLayout(maxFret: number, numStrings: number) {
   const nutX = 40;
-  const boardW = 640;
+  const pocketW = SIX_REF_BOARD_W / SIX_REF_POCKETS;
+  const numPockets = maxFret + 1;
+  const boardW = pocketW * numPockets;
   const topY = 24;
   const stringGap = 30;
   const ys = Array.from({ length: numStrings }, (_, s) => topY + s * stringGap);
-  const numPockets = maxFret + 1;
-  const pocketW = boardW / numPockets;
   const cellCenterX = (fret: number) => nutX + (fret + 0.5) * pocketW;
   const wireX = (i: number) => nutX + i * pocketW;
   return { nutX, boardW, topY, stringGap, ys, pocketW, cellCenterX, wireX, maxFret, numStrings };
@@ -46,7 +51,7 @@ function buildLayout(maxFret: number, numStrings: number) {
 export default function DictationSixStringFretboard({
   enabled,
   onAnswerAppend,
-  maxFret = 12,
+  maxFret = 24,
   onPlayMidi,
   allowedMidis,
   tonicPitchClass,
@@ -88,12 +93,38 @@ export default function DictationSixStringFretboard({
     for (let fret = 0; fret <= mf; fret++) {
       const midi = midiForStringFretHighToLow(s, fret);
       const inRange = midi >= ELECTRIC_GUITAR_LOW_MIDI && midi <= ELECTRIC_GUITAR_HIGH_MIDI;
-      if (!inRange) continue;
       const inScale = !allowedMidis || allowedMidis.has(midi);
       const cx = cellCenterX(fret);
       const cy = y;
       const label = midiToNoteLabel(midi);
       const fontSize = fret === 0 && label.length > 2 ? 8 : label.length > 3 ? 7.5 : 9;
+
+      /* Past E2–E5 sample range: still show pitch (e.g. high e, frets 13–24); taps stay inert. */
+      if (!inRange) {
+        noteDots.push(
+          <g key={`dot-${s}-${fret}`} opacity={0.92}>
+            <circle
+              cx={cx}
+              cy={cy}
+              r={NOTE_DOT_R}
+              className="fill-stone-200 stroke-stone-400 dark:fill-stone-800 dark:stroke-stone-500"
+              strokeWidth={1.2}
+              strokeDasharray="4 3"
+            />
+            <text
+              x={cx}
+              y={cy}
+              textAnchor="middle"
+              dominantBaseline="central"
+              className="pointer-events-none select-none fill-stone-600 dark:fill-stone-300"
+              style={{ fontSize: fret === 0 && label.length > 2 ? 7.5 : label.length > 3 ? 7 : 8.5, fontWeight: 600 }}
+            >
+              {label}
+            </text>
+          </g>,
+        );
+        continue;
+      }
 
       if (inScale) {
         const fillHex =
@@ -181,7 +212,9 @@ export default function DictationSixStringFretboard({
           className={
             clickable
               ? 'cursor-pointer fill-transparent hover:fill-amber-500/15 dark:hover:fill-amber-400/10'
-              : `pointer-events-none fill-transparent ${inRange && !inScale ? 'opacity-25' : 'opacity-40'}`
+              : `pointer-events-none fill-transparent ${
+                  !inRange ? 'opacity-20' : inRange && !inScale ? 'opacity-25' : 'opacity-40'
+                }`
           }
           rx={2}
           onClick={(e) => handleCellClick(s, fret, e)}
@@ -203,20 +236,16 @@ export default function DictationSixStringFretboard({
   ));
 
   return (
-    <div className="w-full min-w-0 max-w-full [contain:inline-size]">
-      <div
-        className="relative w-full min-w-0 max-w-full overflow-hidden rounded-lg border border-stone-300 bg-amber-50 dark:border-stone-600 dark:bg-gray-900/60"
-        style={{ aspectRatio: `${vbW} / ${vbH}` }}
+    <FretboardHorizontalScroll>
+      <svg
+        viewBox={`0 0 ${vbW} ${vbH}`}
+        width={vbW}
+        height={vbH}
+        preserveAspectRatio="xMidYMid meet"
+        className="block shrink-0"
+        role="img"
+        aria-label="Six-string fretboard — click frets to enter your transcription; Ctrl-click to preview pitch only"
       >
-        <svg
-          viewBox={`0 0 ${vbW} ${vbH}`}
-          width="100%"
-          height="100%"
-          preserveAspectRatio="xMidYMid meet"
-          className="absolute inset-0 block h-full w-full"
-          role="img"
-          aria-label="Six-string fretboard — click frets to enter your transcription; Ctrl-click to preview pitch only"
-        >
           <rect x={0} y={0} width={vbW} height={vbH} className="fill-amber-50 dark:fill-gray-950" />
           {stringLines}
           <line
@@ -262,8 +291,7 @@ export default function DictationSixStringFretboard({
               {fret}
             </text>
           ))}
-        </svg>
-      </div>
-    </div>
+      </svg>
+    </FretboardHorizontalScroll>
   );
 }

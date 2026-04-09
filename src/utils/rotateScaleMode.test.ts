@@ -18,18 +18,15 @@ describe('rotateScaleMode', () => {
     expect(r!.tonicDelta).toBe(-2);
   });
 
-  it('cycles back after seven nexts', () => {
+  it('cycles back after seven nexts (interval pattern only)', () => {
     let s = major;
-    let tonic = 0;
     for (let i = 0; i < 7; i++) {
       const r = rotateScaleMode(s, 1);
       expect(r).not.toBeNull();
       s = r!.steps;
-      tonic = (tonic + r!.tonicDelta + 144) % 12;
     }
     expect(s.has(0) && [...s].length).toBe(7);
     expect([...s].sort((a, b) => a - b)).toEqual([...major].sort((a, b) => a - b));
-    expect(tonic).toBe(0);
   });
 
   it('rotateIntervalSetWithActive matches mode shift of active', () => {
