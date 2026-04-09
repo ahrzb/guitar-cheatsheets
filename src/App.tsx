@@ -4,6 +4,7 @@ import EarTraining from './pages/EarTraining';
 import HotkeysHelp from './pages/HotkeysHelp';
 import Scales from './pages/Scales';
 import Triads from './pages/Triads';
+import AudioSidebarControls from './components/AudioSidebarControls';
 import ThemeToggle from './components/ThemeToggle';
 import { EarTrainingNavIcon, HelpNavIcon, ScalesNavIcon, TriadsNavIcon } from './components/NavIcons';
 
@@ -182,10 +183,14 @@ export default function App() {
               </NavLink>
             ))}
           </nav>
+          <div className="border-t border-gray-200 px-3 py-3 dark:border-gray-700 md:hidden">
+            <AudioSidebarControls compact={false} />
+          </div>
         </div>
 
-        {/* md+: theme pinned to bottom; collapsed rail is 48px — use minimal horizontal padding */}
-        <div className="mt-auto hidden min-w-0 shrink-0 border-t border-gray-200 dark:border-gray-700 md:block md:p-3">
+        {/* md+: sound + theme pinned to bottom; collapsed rail is 48px — use minimal horizontal padding */}
+        <div className="mt-auto hidden min-w-0 shrink-0 flex-col gap-3 border-t border-gray-200 dark:border-gray-700 md:flex md:p-3">
+          <AudioSidebarControls compact={!open} />
           <ThemeToggle compact={!open} />
         </div>
       </aside>

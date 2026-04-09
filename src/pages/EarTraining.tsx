@@ -1,11 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useGuitarAudio } from '../audio/useGuitarAudio';
 import {
   ELECTRIC_GUITAR_HIGH_MIDI,
   ELECTRIC_GUITAR_LOW_MIDI,
-  type ElectricGuitarPreset,
-  ensureAudioStarted,
-  isElectricGuitarReady,
-  loadElectricGuitarPreset,
   playMelodicMotif,
   playMidiNote,
 } from '../audio/electricGuitar';
@@ -40,11 +37,7 @@ const DEFAULT_BPM = 72;
 const REFERENCE_NOTE_DURATION_SEC = 1.25;
 
 export default function EarTraining() {
-  const [audioOn, setAudioOn] = useState(false);
-  const [preset, setPreset] = useState<ElectricGuitarPreset>('clean');
-  const [loading, setLoading] = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [ready, setReady] = useState(false);
+  const { ready, loadError } = useGuitarAudio();
 
   const [bpm, setBpm] = useState(DEFAULT_BPM);
   const [currentMotif, setCurrentMotif] = useState<MelodicMotif | null>(null);
@@ -87,44 +80,6 @@ export default function EarTraining() {
     setShowAnswer(false);
     setPitchCheckResult('idle');
   }, [tonicPc, scaleId]);
-
-  const applyPreset = useCallback(
-    async (p: ElectricGuitarPreset) => {
-      if (!audioOn) return;
-      setPreset(p);
-      setLoading(true);
-      setLoadError(null);
-      setReady(false);
-      try {
-        await loadElectricGuitarPreset(p);
-        setReady(isElectricGuitarReady());
-      } catch (e) {
-        setLoadError(e instanceof Error ? e.message : 'Failed to load guitar samples');
-        setReady(false);
-      } finally {
-        setLoading(false);
-      }
-    },
-    [audioOn],
-  );
-
-  const loadWithPreset = useCallback(async (p: ElectricGuitarPreset) => {
-    setPreset(p);
-    setLoading(true);
-    setLoadError(null);
-    setReady(false);
-    try {
-      await ensureAudioStarted();
-      setAudioOn(true);
-      await loadElectricGuitarPreset(p);
-      setReady(isElectricGuitarReady());
-    } catch (e) {
-      setLoadError(e instanceof Error ? e.message : 'Failed to load guitar samples');
-      setReady(false);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
 
   const newPhrase = useCallback(() => {
     const motif = generateScaleMotif({
@@ -219,47 +174,15 @@ export default function EarTraining() {
       </header>
 
       <div className="space-y-4 rounded-xl border border-stone-200 bg-stone-50/80 p-4 dark:border-stone-700 dark:bg-stone-950/40">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <button
-            type="button"
-            onClick={() => loadWithPreset(preset)}
-            disabled={loading}
-            className="rounded-lg bg-stone-900 px-3 py-2 text-sm font-medium text-white hover:bg-stone-800 disabled:opacity-50 dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-white"
-          >
-            {audioOn && ready ? 'Reload samples' : 'Enable audio'}
-          </button>
-          {loading && (
-            <span className="text-xs text-stone-500 dark:text-stone-400">Loading…</span>
-          )}
-          {ready && (
-            <span
-              className="text-xs text-stone-500 dark:text-stone-400"
-              title={`MIDI ${ELECTRIC_GUITAR_LOW_MIDI}–${ELECTRIC_GUITAR_HIGH_MIDI}`}
-            >
-              Ready · E2–E5
-            </span>
-          )}
-          <fieldset className="ml-auto flex flex-wrap items-center gap-3 border-0 p-0">
-            <legend className="sr-only">Tone</legend>
-            {(['clean', 'jazz'] as const).map((p) => (
-              <label key={p} className="flex cursor-pointer items-center gap-1.5 text-sm text-stone-800 dark:text-stone-200">
-                <input
-                  type="radio"
-                  name="guitar-preset"
-                  checked={preset === p}
-                  onChange={() => {
-                    setPreset(p);
-                    if (audioOn) void applyPreset(p);
-                  }}
-                  className="accent-amber-600"
-                />
-                <span className="capitalize">{p}</span>
-              </label>
-            ))}
-          </fieldset>
-        </div>
-
-        {loadError && (
+        {!ready && (
+          <p className="text-sm text-stone-600 dark:text-stone-400">
+            Use <strong className="font-semibold text-stone-800 dark:text-stone-200">Sound</strong> in the
+            sidebar to <strong className="font-semibold">enable audio</strong> and choose{' '}
+            <strong className="font-semibold">Clean</strong> or <strong className="font-semibold">Jazz</strong>{' '}
+            samples.
+          </p>
+        )}
+        {loadError != null && (
           <p className="text-sm text-red-600 dark:text-red-400" role="alert">
             {loadError}
           </p>
