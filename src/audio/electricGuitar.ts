@@ -1,4 +1,18 @@
-import { Frequency, now, Sampler, start } from 'tone';
+import { Frequency, getContext, now, Sampler, start } from 'tone';
+
+/**
+ * iOS Safari only treats AudioContext.resume() as user-gestured if it runs
+ * synchronously in the tap handler — not after an `await`. Call this at the
+ * very start of click/touch handlers and at the beginning of playback.
+ */
+export function unlockAudioContextSync(): void {
+  try {
+    const raw = getContext().rawContext as AudioContext;
+    if (raw.state === 'suspended') void raw.resume();
+  } catch {
+    /* no context yet or non-browser */
+  }
+}
 
 /** Typical guitar range; widen by changing these constants. */
 export const ELECTRIC_GUITAR_LOW_MIDI = 40; // E2
@@ -42,6 +56,7 @@ export function isElectricGuitarReady(): boolean {
 }
 
 export async function ensureAudioStarted(): Promise<void> {
+  unlockAudioContextSync();
   if (!audioContextStarted) {
     await start();
     audioContextStarted = true;
@@ -82,6 +97,7 @@ export function loadElectricGuitarPreset(
 
 /** Play one note; no-op if sampler not loaded or MIDI outside loaded range. */
 export function playMidiNote(midi: number, durationSec: number, when?: number): void {
+  unlockAudioContextSync();
   if (!activeSampler?.loaded) return;
   if (
     midi < ELECTRIC_GUITAR_LOW_MIDI ||

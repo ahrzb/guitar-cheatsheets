@@ -1,3 +1,4 @@
+import { unlockAudioContextSync } from '../audio/electricGuitar';
 import { useGuitarAudio } from '../audio/useGuitarAudio';
 
 const iconClass = 'h-4 w-4 shrink-0';
@@ -70,6 +71,7 @@ export default function AudioSidebarControls({ compact }: AudioSidebarControlsPr
   } = useGuitarAudio();
 
   const onPrimary = () => {
+    unlockAudioContextSync();
     if (ready) void reloadSamples();
     else void enableAudio();
   };

@@ -12,6 +12,7 @@ import {
   ELECTRIC_GUITAR_LOW_MIDI,
   isElectricGuitarReady,
   playMidiNote,
+  unlockAudioContextSync,
 } from './electricGuitar';
 import {
   parseLilyPondishFragment,
@@ -102,6 +103,7 @@ function normalizeToEvents(sequence: GuitarPhraseSequence): LilyRhythmEvent[] {
  * Chord tones share the same start time.
  */
 export function playGuitarPhrase(options: PlayGuitarPhraseOptions): void {
+  unlockAudioContextSync();
   if (!isElectricGuitarReady()) return;
   const { bpm, sequence, startTime, gapBeats = 0.08 } = options;
   const events = normalizeToEvents(sequence);
