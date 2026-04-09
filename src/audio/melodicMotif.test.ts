@@ -4,6 +4,7 @@ import {
   generateMelodicMotif,
   generateScaleMotif,
   highestMidiWithPitchClassAtOrBelow,
+  midisForScaleArpeggio,
   midisForScaleOnGuitar,
   motifLengthInBeats,
   motifPitchesMatchMidis,
@@ -28,6 +29,13 @@ describe('generateMelodicMotif', () => {
       expect(n.midi).toBeGreaterThanOrEqual(ELECTRIC_GUITAR_LOW_MIDI);
       expect(n.midi).toBeLessThanOrEqual(ELECTRIC_GUITAR_HIGH_MIDI);
     }
+  });
+});
+
+describe('midisForScaleArpeggio', () => {
+  it('ascends from lowest tonic with sorted intervals', () => {
+    expect(midisForScaleArpeggio(9, [0, 4, 7], 40, 76)).toEqual([45, 49, 52]);
+    expect(midisForScaleArpeggio(0, [0, 2, 4], 48, 72)).toEqual([48, 50, 52]);
   });
 });
 

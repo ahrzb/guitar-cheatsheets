@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useGuitarAudio } from '../audio/useGuitarAudio';
+import { canPlayGuitarPhrase, playGuitarPhrase } from '../audio/guitarPhrase';
+import { midisForScaleArpeggio } from '../audio/melodicMotif';
 import FretboardLabelModeToggle from '../components/FretboardLabelModeToggle';
 import ScaleAndDegreePicker from '../components/ScaleAndDegreePicker';
 import ScaleSearchCombobox, { type ScaleSearchComboboxHandle } from '../components/ScaleSearchCombobox';
@@ -51,7 +54,12 @@ function buildOverview(
   return { ok: true, intervals, intervalToDegree };
 }
 
+const SCALE_ARPEGGIO_BPM = 88;
+const SCALE_ARPEGGIO_NOTE_BEATS = 0.5;
+const SCALE_ARPEGGIO_GAP_BEATS = 0.06;
+
 export default function Scales() {
+  const { ready: guitarReady } = useGuitarAudio();
   const [degreeSets, setDegreeSets] = useState(() =>
     degreeSetsFromScale(
       buildScaleFromHierarchy(
@@ -67,6 +75,25 @@ export default function Scales() {
   const scaleSearchRef = useRef<ScaleSearchComboboxHandle>(null);
 
   const parsed = useMemo(() => buildOverview(activeSteps), [activeSteps]);
+
+  const scaleArpeggioSequence = useMemo(() => {
+    if (!parsed.ok || parsed.intervals.length < 2) return null;
+    const midis = midisForScaleArpeggio(tonicPitchClass, parsed.intervals);
+    if (midis == null || midis.length === 0) return null;
+    return midis.map((midi) => ({ midi, beats: SCALE_ARPEGGIO_NOTE_BEATS }));
+  }, [parsed, tonicPitchClass]);
+
+  const canPlayScaleArpeggio =
+    guitarReady && scaleArpeggioSequence != null && canPlayGuitarPhrase(scaleArpeggioSequence);
+
+  const playScaleArpeggio = useCallback(() => {
+    if (scaleArpeggioSequence == null || !canPlayGuitarPhrase(scaleArpeggioSequence)) return;
+    playGuitarPhrase({
+      bpm: SCALE_ARPEGGIO_BPM,
+      sequence: scaleArpeggioSequence,
+      gapBeats: SCALE_ARPEGGIO_GAP_BEATS,
+    });
+  }, [scaleArpeggioSequence]);
 
   const contextOnlyIntervals = useMemo(
     () => [...contextSteps].filter((st) => !activeSteps.has(st)).sort((a, b) => a - b),
@@ -284,6 +311,30 @@ export default function Scales() {
             />
           </div>
           <FretboardLabelModeToggle variant="minimal" value={labelKind} onChange={setLabelKind} />
+          <button
+            type="button"
+            disabled={!canPlayScaleArpeggio}
+            onClick={playScaleArpeggio}
+            aria-label={
+              !guitarReady
+                ? 'Enable guitar audio in the sidebar first'
+                : scaleArpeggioSequence == null
+                  ? 'Choose a valid scale (root on, at least two degrees)'
+                  : 'Play scale once, low to high on each selected degree'
+            }
+            title={
+              !guitarReady
+                ? 'Enable guitar audio in the sidebar first'
+                : scaleArpeggioSequence == null
+                  ? 'Choose a valid scale (root on, at least two degrees)'
+                  : 'Hear the scale once, low to high on each selected degree'
+            }
+            className="inline-flex shrink-0 items-center justify-center rounded-md border border-stone-200/80 bg-white p-1.5 text-stone-800 shadow-sm hover:bg-stone-50 disabled:opacity-40 dark:border-stone-600 dark:bg-gray-800 dark:text-stone-100 dark:hover:bg-gray-700/80"
+          >
+            <svg className="h-3.5 w-3.5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden>
+              <path d="M6.3 4.2c0-.8.9-1.3 1.6-.9l9.2 5.8c.7.4.7 1.4 0 1.8l-9.2 5.8c-.7.4-1.6-.1-1.6-.9V4.2z" />
+            </svg>
+          </button>
         </div>
         <ScaleAndDegreePicker
           activeSteps={activeSteps}
@@ -328,6 +379,7 @@ export default function Scales() {
             warpMinFret={twoStringSection.warpMinFret}
             warpMaxFret={twoStringSection.warpMaxFret}
             displayRootPitchClass={labelKind === 'notes' ? tonicPitchClass : undefined}
+            playTonicPitchClass={tonicPitchClass}
           />
         </section>
       )}

@@ -12,6 +12,8 @@ type TwoStringPatternGridProps = {
   warpMinFret?: number;
   warpMaxFret?: number;
   displayRootPitchClass?: number | null | undefined;
+  /** Scale root (0–11) for bottom-left play controls on each 2-string diagram. */
+  playTonicPitchClass?: number;
   sectionHeading?: string | null;
   sectionHeadingId?: string;
   /** When false, omit the section h3 and the Box 1… row labels (narrower grid). */
@@ -29,6 +31,7 @@ export default function TwoStringPatternGrid({
   warpMinFret = -1,
   warpMaxFret = 4,
   displayRootPitchClass = null,
+  playTonicPitchClass,
   sectionHeading = null,
   sectionHeadingId = 'two-string-patterns-heading',
   showTitles = true,
@@ -74,6 +77,7 @@ export default function TwoStringPatternGrid({
                 maxFret={maxFret}
                 showLegend={false}
                 displayRootPitchClass={displayRootPitchClass ?? undefined}
+                playTonicPitchClass={playTonicPitchClass}
               />
             </div>
             <div className="min-w-0">
@@ -88,6 +92,7 @@ export default function TwoStringPatternGrid({
                 showValidation={false}
                 showLegend={false}
                 displayRootPitchClass={displayRootPitchClass ?? undefined}
+                playTonicPitchClass={playTonicPitchClass}
               />
             </div>
           </div>
@@ -122,6 +127,7 @@ export default function TwoStringPatternGrid({
                   maxFret={maxFret}
                   showLegend={false}
                   displayRootPitchClass={displayRootPitchClass ?? undefined}
+                  playTonicPitchClass={playTonicPitchClass}
                 />
               </div>
               <div className="min-w-0 w-full">
@@ -133,6 +139,7 @@ export default function TwoStringPatternGrid({
                   showValidation={false}
                   showLegend={false}
                   displayRootPitchClass={displayRootPitchClass ?? undefined}
+                  playTonicPitchClass={playTonicPitchClass}
                 />
               </div>
             </Fragment>

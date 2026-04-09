@@ -99,6 +99,26 @@ export function lowestMidiWithPitchClass(
 }
 
 /**
+ * One MIDI per scale degree in ascending interval order, anchored from the lowest tonic in range.
+ * Each step is octave-shifted into `[lowMidi, highMidi]` only (simple run for arpeggio playback).
+ */
+export function midisForScaleArpeggio(
+  tonicPitchClass: number,
+  intervalsSorted: readonly number[],
+  lowMidi: number = ELECTRIC_GUITAR_LOW_MIDI,
+  highMidi: number = ELECTRIC_GUITAR_HIGH_MIDI,
+): number[] | null {
+  const root = lowestMidiWithPitchClass(tonicPitchClass, lowMidi, highMidi);
+  if (root == null) return null;
+  return intervalsSorted.map((st) => {
+    let m = root + st;
+    while (m > highMidi) m -= 12;
+    while (m < lowMidi) m += 12;
+    return m;
+  });
+}
+
+/**
  * Highest MIDI in range with this pitch class such that `midi <= maxInclusive`
  * (e.g. highest tonic still at or below the phrase’s lowest note).
  */
