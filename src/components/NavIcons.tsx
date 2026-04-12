@@ -14,20 +14,6 @@ export function ScalesNavIcon({ className = cls }: { className?: string }) {
   );
 }
 
-/** Three stacked tones — triad / chord harmony */
-export function TriadsNavIcon({ className = cls }: { className?: string }) {
-  return (
-    <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden>
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        d="M6.429 9.75 12 6.269l5.571 3.481M6.429 14.25 12 17.731l5.571-3.481M12 6.269v11.462M6 12.75v6m12-6v6"
-      />
-    </svg>
-  );
-}
-
-/** Sound waves — ear / dictation */
 /** Keyboard / help — shortcuts reference */
 export function HelpNavIcon({ className = cls }: { className?: string }) {
   return (
@@ -42,6 +28,7 @@ export function HelpNavIcon({ className = cls }: { className?: string }) {
   );
 }
 
+/** Sound waves — ear / dictation */
 export function EarTrainingNavIcon({ className = cls }: { className?: string }) {
   return (
     <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden>

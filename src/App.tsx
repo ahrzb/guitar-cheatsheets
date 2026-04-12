@@ -3,15 +3,13 @@ import { NavLink, Routes, Route, Navigate, useLocation, useNavigate } from 'reac
 import EarTraining from './pages/EarTraining';
 import HotkeysHelp from './pages/HotkeysHelp';
 import Scales from './pages/Scales';
-import Triads from './pages/Triads';
 import AppLogoMark from './components/AppLogoMark';
 import AudioSidebarControls from './components/AudioSidebarControls';
 import ThemeToggle from './components/ThemeToggle';
-import { EarTrainingNavIcon, HelpNavIcon, ScalesNavIcon, TriadsNavIcon } from './components/NavIcons';
+import { EarTrainingNavIcon, HelpNavIcon, ScalesNavIcon } from './components/NavIcons';
 
 const navItems = [
   { to: '/scales', label: 'Scales', Icon: ScalesNavIcon },
-  { to: '/triads', label: 'Triads', Icon: TriadsNavIcon },
   { to: '/ear', label: 'Ear', Icon: EarTrainingNavIcon },
 ] as const;
 
@@ -198,7 +196,6 @@ export default function App() {
         <Routes>
           <Route path="/" element={<Navigate to="/scales" replace />} />
           <Route path="/scales" element={<Scales />} />
-          <Route path="/triads" element={<Triads />} />
           <Route path="/ear" element={<EarTraining />} />
           <Route path="/help/hotkeys" element={<HotkeysHelp />} />
         </Routes>

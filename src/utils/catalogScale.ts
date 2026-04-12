@@ -47,7 +47,7 @@ export function buildScaleFromFlatOption(opt: FlatScaleOption): Scale {
   return buildScaleFromPickerKey(opt.value, opt.groupLabel);
 }
 
-/** Chord diagram / triad UI: mutable arrays for existing `HoverMode` props. */
+/** Mutable interval/degree arrays for `HoverMode` props on fretboards. */
 export function scaleToHoverMode(s: Scale): HoverMode {
   return { intervals: [...s.intervals], degrees: [...s.degrees] };
 }

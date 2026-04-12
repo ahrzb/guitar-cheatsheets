@@ -1,7 +1,7 @@
 import type { HoverMode } from '../types/chordDiagram';
 import { SEMITONE_TO_DEGREE_LABEL } from './musicDegrees';
 
-/** One chromatic step from tonic; labels align with Scales picker, fretboard colors, and triad hover. */
+/** One chromatic step from tonic; labels align with Scales picker and fretboard colors. */
 export type ChromaticDegreeSlot = { st: number; label: string; hint: string };
 
 export const CHROMATIC_DEGREE_SLOTS: readonly ChromaticDegreeSlot[] = [

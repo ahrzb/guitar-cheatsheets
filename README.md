@@ -1,6 +1,6 @@
 # Guitar Cheatsheets
 
-Small **personal** cheat-sheet web app for scales, triads, two-string patterns, and a bit of ear-training workflow — tuned for how I practice guitar.
+Small **personal** cheat-sheet web app for scales, two-string patterns, and a bit of ear-training workflow — tuned for how I practice guitar.
 
 **Live build (Cloudflare Pages):** [https://guitar-cheatsheet.pages.dev](https://guitar-cheatsheet.pages.dev)
 
@@ -13,7 +13,6 @@ This repo is **for my own use**. Most of the code was written or iterated with *
 ## Features (high level)
 
 - **Scales** — seven-string fretboard overview, scale-degree / note-name labels, arpeggio playback with dot highlights, diatonic & pentatonic **two-string pattern** grids (standard + G–B warp), sort patterns **by degree** or **by pitch**.
-- **Triads** — A·D·G voicings, reference-scale context, optional **play** / **arp** (when pitch is locked), shape filters.
 - **Ear training** — separate page for drills (see app routes).
 - **PWA** — installable; theme preference persisted locally.
 
