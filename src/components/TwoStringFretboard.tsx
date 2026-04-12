@@ -289,7 +289,7 @@ function TwoStringFretboardPatternBlock({
               <div
                 key={si}
                 className={`flex h-14 w-8 items-center justify-center font-mono text-xs text-gray-400 dark:text-gray-500
-                      ${si === 0 ? `border-b ${showWarp ? 'border-red-500 border-b-2 dark:border-red-400' : 'border-gray-400 dark:border-gray-600'}` : ''}`}
+                      ${si === 0 ? 'border-b border-gray-400 dark:border-gray-600' : ''}`}
               >
                 {si + 1}
               </div>
@@ -307,9 +307,7 @@ function TwoStringFretboardPatternBlock({
                     displayRootPitchClass={displayRootPitchClass}
                     isPlaying={cellIsPlaying(fret, 0)}
                   />
-                  <div
-                    className={`h-[2px] ${showWarp ? 'bg-red-500 dark:bg-red-400' : 'bg-gray-400 dark:bg-gray-600'}`}
-                  />
+                  {showWarp ? <div className="h-[2px] bg-red-500 dark:bg-red-400" aria-hidden /> : null}
                   <NoteCell
                     cell={fi !== undefined ? (row1[fi] ?? '.') : '.'}
                     displayRootPitchClass={displayRootPitchClass}
