@@ -66,11 +66,20 @@ function letterAccidentalToPitchClass(letter: string, accidental: string): numbe
 }
 
 /**
- * Parse a note as pitch class only. Accepts `E`, `Eb`, `F#`, or scientific `E3` / `Bb4` (octave is ignored for the pitch class).
+ * Parse a note as pitch class only. Accepts:
+ *   - Pitch class: `E`, `Eb`, `F#`
+ *   - Scientific pitch: `E3`, `Bb4` (octave ignored)
+ *   - MIDI integer string: `"40"`, `"64"` (converted to pitch class)
  */
 export function parseNoteToPitchClass(input: string): number | null {
   const s = normalizeNoteInput(input);
   if (!s) return null;
+  // Pure MIDI integer, e.g. "40"
+  if (/^\d+$/.test(s)) {
+    const midi = Number.parseInt(s, 10);
+    if (midi >= 0 && midi <= 127) return ((midi % 12) + 12) % 12;
+    return null;
+  }
   const sci = s.match(/^([A-Ga-g])([#b]?)(\d+)$/);
   if (sci) {
     const midi = parseScientificNoteToMidi(s);
@@ -79,6 +88,28 @@ export function parseNoteToPitchClass(input: string): number | null {
   const m = s.match(/^([A-Ga-g])([#b]?)$/);
   if (!m) return null;
   return letterAccidentalToPitchClass(m[1]!, m[2] ?? '');
+}
+
+/**
+ * Parse a note from any of three formats, returning both pitch class and
+ * optional MIDI number (present only when octave is known):
+ *   - Pitch class: `"E"`, `"F#"`, `"Bb"`       → `{ pc, midi: null }`
+ *   - Scientific pitch: `"E4"`, `"Bb2"`         → `{ pc, midi: 64 }`
+ *   - MIDI integer: `"64"`, `"40"`              → `{ pc, midi: 64 }`
+ */
+export function parseNoteInput(input: string): { pc: number; midi: number | null } | null {
+  const s = normalizeNoteInput(input);
+  if (!s) return null;
+  if (/^\d+$/.test(s)) {
+    const midi = Number.parseInt(s, 10);
+    if (midi >= 0 && midi <= 127) return { pc: ((midi % 12) + 12) % 12, midi };
+    return null;
+  }
+  const midi = parseScientificNoteToMidi(s);
+  if (midi !== null) return { pc: ((midi % 12) + 12) % 12, midi };
+  const pc = parseNoteToPitchClass(s);
+  if (pc !== null) return { pc, midi: null };
+  return null;
 }
 
 /**
