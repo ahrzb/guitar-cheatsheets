@@ -1,0 +1,51 @@
+import type { ReactNode } from 'react';
+
+// ─── Public data-descriptor components ───────────────────────────────────────
+
+export type NoteProps = {
+  /**
+   * The pitch of this note. Three formats accepted:
+   *   - Pitch class:      `"E"`, `"F#"`, `"Bb"`   — no octave; fret inferred from window
+   *   - Scientific pitch: `"E4"`, `"Bb2"`           — specific octave; visible in pitch+8 mode
+   *   - MIDI integer:     `"64"`, `"40"`            — specific octave via MIDI number
+   */
+  note?: string;
+  scaleDegree?: string;
+  label?: string;
+  /**
+   * Fret position for this note.
+   *
+   * Interpretation depends on the parent `HorizontalChordView` `frets` prop:
+   *
+   *   'relative' (default) — offset from `lowestFret`.
+   *     fret=0  → the first visible fret (lowestFret)
+   *     fret=1  → one fret higher
+   *     fret=-1 → one fret lower (renders off-screen if below lowestFret)
+   *     Use this for movable shapes; the numbers stay the same regardless of where on the neck you put the window.
+   *
+   *   'absolute' — actual neck fret number (0 = open/nut, 1 = 1st fret, …).
+   *     Use this for open-position diagrams where the nut and specific fret numbers matter.
+   *
+   * If omitted and `note` or `scaleDegree` is given, the fret is inferred automatically
+   * by finding the nearest occurrence within the visible window.
+   */
+  fret?: number;
+};
+
+export function Note(_: NoteProps): null { return null; }
+// Stable displayName used for HMR-safe type checks (reference equality breaks on hot reload).
+Note.displayName = 'HCV.Note';
+
+export type StringProps = {
+  tune: string;
+  open?: boolean;
+  children?: ReactNode;
+};
+
+function FretString(_: StringProps): null { return null; }
+FretString.displayName = 'HCV.String';
+export { FretString as String };
+
+// HMR-safe helpers: compare by displayName so reference identity never matters.
+export const isNote       = (t: unknown): boolean => typeof t === 'function' && (t as { displayName?: string }).displayName === 'HCV.Note';
+export const isFretString = (t: unknown): boolean => typeof t === 'function' && (t as { displayName?: string }).displayName === 'HCV.String';
