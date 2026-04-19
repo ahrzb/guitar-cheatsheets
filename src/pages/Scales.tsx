@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useGuitarAudio } from '../audio/useGuitarAudio';
-import { canPlayGuitarPhrase, playGuitarPhrase } from '../audio/guitarPhrase';
-import { midisForScaleArpeggio } from '../audio/melodicMotif';
 import FretboardLabelModeToggle from '../components/FretboardLabelModeToggle';
 import ScaleAndDegreePicker from '../components/ScaleAndDegreePicker';
 import ScaleSearchCombobox, { type ScaleSearchComboboxHandle } from '../components/ScaleSearchCombobox';
-import SevenStringScaleFretboard from '../components/SevenStringScaleFretboard';
-import TwoStringPatternGrid from '../components/TwoStringPatternGrid';
+import { Fretboard, Note as FretboardNote, String as FretboardString, type FretboardHandle } from '../components/Fretboard';
+import { PITCH_CLASS_NAMES } from '../utils/noteLabel';
+import TwoStringPatternFretboard from '../components/TwoStringPatternFretboard';
 import TwoStringPatternSortToggle from '../components/TwoStringPatternSortToggle';
 import {
   DEFAULT_PICKER,
@@ -32,7 +31,7 @@ import {
 } from '../utils/scalePatternRelabel';
 import { rotateIntervalSetWithActive, rotateScaleMode } from '../utils/rotateScaleMode';
 import { degreeLabelForSemitone } from '../utils/chromaticDegreeLabels';
-import { primaryScaleDotKeyForMidi } from '../utils/sevenStringScalePlaybackLayout';
+import { SEVEN_STRING_HCV_TUNES, SEVEN_STRING_HCV_MIDI_MAP } from '../utils/sevenStringScalePlaybackLayout';
 
 function buildOverview(
   activeSet: Set<number>,
@@ -58,15 +57,7 @@ function buildOverview(
   return { ok: true, intervals, intervalToDegree };
 }
 
-const SCALE_ARPEGGIO_BPM = 88;
-const SCALE_ARPEGGIO_NOTE_BEATS = 0.5;
-const SCALE_ARPEGGIO_GAP_BEATS = 0.06;
-
 export default function Scales() {
-  const { ready: guitarReady } = useGuitarAudio();
-  const [playingScaleDotKey, setPlayingScaleDotKey] = useState<string | null>(null);
-  const scalePlaybackGenRef = useRef(0);
-  const cancelScalePhraseRef = useRef<(() => void) | null>(null);
   const [degreeSets, setDegreeSets] = useState(() =>
     degreeSetsFromScale(
       buildScaleFromHierarchy(
@@ -80,58 +71,11 @@ export default function Scales() {
   const [labelKind, setLabelKind] = useState<'degrees' | 'notes'>('degrees');
   const [twoStringSort, setTwoStringSort] = useState<TwoStringPatternSortMode>('degree');
   const [tonicPitchClass, setTonicPitchClass] = useState(9);
+  const { ready: guitarReady } = useGuitarAudio();
   const scaleSearchRef = useRef<ScaleSearchComboboxHandle>(null);
+  const fretboardRef = useRef<FretboardHandle>(null);
 
   const parsed = useMemo(() => buildOverview(activeSteps), [activeSteps]);
-
-  const scaleArpeggioSequence = useMemo(() => {
-    if (!parsed.ok || parsed.intervals.length < 2) return null;
-    const midis = midisForScaleArpeggio(tonicPitchClass, parsed.intervals);
-    if (midis == null || midis.length === 0) return null;
-    return midis.map((midi) => ({ midi, beats: SCALE_ARPEGGIO_NOTE_BEATS }));
-  }, [parsed, tonicPitchClass]);
-
-  const scaleArpeggioDotKeys = useMemo(() => {
-    if (!parsed.ok || scaleArpeggioSequence == null) return null;
-    return scaleArpeggioSequence.map((step) =>
-      primaryScaleDotKeyForMidi(step.midi, tonicPitchClass, parsed.intervals, 24),
-    );
-  }, [parsed, scaleArpeggioSequence, tonicPitchClass]);
-
-  const canPlayScaleArpeggio =
-    guitarReady && scaleArpeggioSequence != null && canPlayGuitarPhrase(scaleArpeggioSequence);
-
-  const playScaleArpeggio = useCallback(() => {
-    if (scaleArpeggioSequence == null || !canPlayGuitarPhrase(scaleArpeggioSequence)) return;
-    cancelScalePhraseRef.current?.();
-    cancelScalePhraseRef.current = null;
-    const gen = ++scalePlaybackGenRef.current;
-    setPlayingScaleDotKey(null);
-    const cancel = playGuitarPhrase({
-      bpm: SCALE_ARPEGGIO_BPM,
-      sequence: scaleArpeggioSequence,
-      gapBeats: SCALE_ARPEGGIO_GAP_BEATS,
-      highlight: {
-        onAttack: ({ soundIndex }) => {
-          if (scalePlaybackGenRef.current !== gen) return;
-          setPlayingScaleDotKey(scaleArpeggioDotKeys?.[soundIndex] ?? null);
-        },
-        onRelease: () => {
-          if (scalePlaybackGenRef.current !== gen) return;
-          setPlayingScaleDotKey(null);
-        },
-      },
-    });
-    cancelScalePhraseRef.current = cancel;
-  }, [scaleArpeggioSequence, scaleArpeggioDotKeys]);
-
-  useEffect(() => {
-    return () => {
-      scalePlaybackGenRef.current += 1;
-      cancelScalePhraseRef.current?.();
-      cancelScalePhraseRef.current = null;
-    };
-  }, []);
 
   const contextOnlyIntervals = useMemo(
     () => [...contextSteps].filter((st) => !activeSteps.has(st)).sort((a, b) => a - b),
@@ -145,6 +89,50 @@ export default function Scales() {
     }
     return m;
   }, [contextOnlyIntervals]);
+
+  const activeIntervalSet = useMemo(
+    () => (parsed.ok ? new Set(parsed.intervals) : new Set<number>()),
+    [parsed],
+  );
+  const contextOnlySet = useMemo(() => new Set(contextOnlyIntervals), [contextOnlyIntervals]);
+
+  // Maps dotKey → playSeq step index for play="custom".
+  // Plays 3 notes per string ascending (E→A→D→…), 8 notes total, starting from the
+  // first occurrence of the root on the low E string — the classic "first box" position.
+  // Wraps into the next octave if the scale has fewer than 8 degrees.
+  const playSeqMap = useMemo(() => {
+    if (!parsed.ok) return new Map<string, number>();
+    const map = new Map<string, number>();
+
+    // Root fret on the low E string (openMidi=40, openPc=4)
+    const eOpenMidi = SEVEN_STRING_HCV_MIDI_MAP['E']!;
+    const rootFret   = ((tonicPitchClass - (eOpenMidi % 12)) % 12 + 12) % 12;
+    const rootMidi   = eOpenMidi + rootFret;
+
+    // 8 ascending MIDI values from root, wrapping to next octave as needed
+    const TARGET = 8;
+    const noteMidis: number[] = [];
+    for (let oct = 0; noteMidis.length < TARGET; oct++) {
+      for (const iv of parsed.intervals) {
+        if (noteMidis.length >= TARGET) break;
+        noteMidis.push(rootMidi + iv + oct * 12);
+      }
+    }
+
+    // Assign strings ascending from E, 3 notes per string
+    const STRING_ORDER = ['E', 'A', 'D', 'G', 'B', 'e'] as const;
+    let strIdx = 0, countOnStr = 0;
+    for (let step = 0; step < noteMidis.length; step++) {
+      if (countOnStr === 3) { strIdx++; countOnStr = 0; }
+      const tune = STRING_ORDER[strIdx];
+      if (!tune) break;
+      const fret = noteMidis[step]! - SEVEN_STRING_HCV_MIDI_MAP[tune]!;
+      if (fret >= 0 && fret <= 24) map.set(`${tune}:${fret}`, step);
+      countOnStr++;
+    }
+
+    return map;
+  }, [parsed, tonicPitchClass]);
 
   const resolvedCatalogKey = useMemo(
     () => catalogKeyForActiveSteps(FLAT_SCALE_OPTIONS, activeSteps),
@@ -365,22 +353,10 @@ export default function Scales() {
           <FretboardLabelModeToggle variant="minimal" value={labelKind} onChange={setLabelKind} />
           <button
             type="button"
-            disabled={!canPlayScaleArpeggio}
-            onClick={playScaleArpeggio}
-            aria-label={
-              !guitarReady
-                ? 'Enable guitar audio in the sidebar first'
-                : scaleArpeggioSequence == null
-                  ? 'Choose a valid scale (root on, at least two degrees)'
-                  : 'Play scale once, low to high on each selected degree'
-            }
-            title={
-              !guitarReady
-                ? 'Enable guitar audio in the sidebar first'
-                : scaleArpeggioSequence == null
-                  ? 'Choose a valid scale (root on, at least two degrees)'
-                  : 'Hear the scale once, low to high on each selected degree'
-            }
+            disabled={!guitarReady || !parsed.ok}
+            onClick={() => fretboardRef.current?.play()}
+            aria-label="Play scale arpeggio"
+            title="Play scale arpeggio"
             className="inline-flex shrink-0 items-center justify-center rounded-md border border-stone-200/80 bg-white p-1.5 text-stone-800 shadow-sm hover:bg-stone-50 disabled:opacity-40 dark:border-stone-600 dark:bg-gray-800 dark:text-stone-100 dark:hover:bg-gray-700/80"
           >
             <svg className="h-3.5 w-3.5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden>
@@ -406,15 +382,56 @@ export default function Scales() {
           className="min-w-0 max-w-full"
           aria-label="Scale degrees on 7-string fretboard"
         >
-          <SevenStringScaleFretboard
-            tonicPitchClass={tonicPitchClass}
-            intervals={parsed.intervals}
-            intervalToDegree={parsed.intervalToDegree}
-            contextIntervals={contextOnlyIntervals}
-            contextIntervalToDegree={contextIntervalToDegree}
-            showNoteNames={labelKind === 'notes'}
-            playingDotKey={playingScaleDotKey}
-          />
+          <Fretboard ref={fretboardRef}
+            frets="absolute"
+            lowestFret={0}
+            numFrets={25}
+            openStringMidis={SEVEN_STRING_HCV_MIDI_MAP}
+            tonic={PITCH_CLASS_NAMES[tonicPitchClass]}
+            showWarps
+            play="custom"
+            showPlayButton={false}
+            colorMode="scale"
+            labelMode={labelKind === 'notes' ? 'pitch' : 'scale'}
+          >
+            {SEVEN_STRING_HCV_TUNES.map((tune) => {
+              const openPc = SEVEN_STRING_HCV_MIDI_MAP[tune]! % 12;
+              return (
+                <FretboardString key={tune} tune={tune}>
+                  {Array.from({ length: 25 }, (_, fret) => {
+                    const notePc = (openPc + fret) % 12;
+                    const relToTonic = ((notePc - tonicPitchClass) % 12 + 12) % 12;
+                    const dotKey = `${tune}:${fret}`;
+                    if (activeIntervalSet.has(relToTonic)) {
+                      const deg = parsed.intervalToDegree[relToTonic];
+                      if (!deg) return null;
+                      return (
+                        <FretboardNote
+                          key={fret}
+                          fret={fret}
+                          scaleDegree={deg}
+                          playSeq={playSeqMap.get(dotKey)}
+                        />
+                      );
+                    }
+                    if (contextOnlySet.has(relToTonic)) {
+                      const deg = contextIntervalToDegree[relToTonic];
+                      if (!deg) return null;
+                      return (
+                        <FretboardNote
+                          key={fret}
+                          fret={fret}
+                          scaleDegree={deg}
+                          secondary
+                        />
+                      );
+                    }
+                    return null;
+                  })}
+                </FretboardString>
+              );
+            })}
+          </Fretboard>
         </section>
       )}
 
@@ -432,7 +449,7 @@ export default function Scales() {
             </h2>
             <TwoStringPatternSortToggle value={twoStringSort} onChange={setTwoStringSort} />
           </div>
-          <TwoStringPatternGrid
+          <TwoStringPatternFretboard
             showTitles={false}
             patterns={twoStringSection.patterns}
             stringInterval={twoStringSection.stringInterval}
@@ -440,8 +457,8 @@ export default function Scales() {
             maxFret={twoStringSection.maxFret}
             warpMinFret={twoStringSection.warpMinFret}
             warpMaxFret={twoStringSection.warpMaxFret}
-            displayRootPitchClass={labelKind === 'notes' ? tonicPitchClass : undefined}
-            playTonicPitchClass={tonicPitchClass}
+            tonicPitchClass={tonicPitchClass}
+            labelKind={labelKind}
           />
         </section>
       )}

@@ -15,6 +15,14 @@ export type DotData = {
   chordDeg:      string | null;
   noteName:      string;
   explicitLabel: string | null;
+  /** Stable position key: "${tune}:${fret}". Used for per-dot playback highlighting. */
+  dotKey:        string;
+  /** Render as a secondary ghost dot (dashed outline, no fill). */
+  secondary:     boolean;
+  /** Highlight ring — driven externally or by internal playback. */
+  highlight:     boolean;
+  /** Step index for play="custom" sequences. null = not part of the sequence. */
+  playSeq:       number | null;
 };
 
 export type RowData = {
@@ -247,7 +255,15 @@ export function buildChordRows({
       const { scaleDeg, chordDeg } = bothDegrees(resolved.notePc, p.scaleDegree);
       const openMidi = midiMap[tune];
       const dotMidi = openMidi !== undefined ? openMidi + fret : null;
-      dots.push({ fret, notePc: resolved.notePc, midi: dotMidi, scaleDeg, chordDeg, noteName: resolved.noteName, explicitLabel: p.label ?? null });
+      dots.push({
+        fret, notePc: resolved.notePc, midi: dotMidi,
+        scaleDeg, chordDeg, noteName: resolved.noteName,
+        explicitLabel: p.label ?? null,
+        dotKey: `${tune}:${fret}`,
+        secondary: p.secondary ?? false,
+        highlight: p.highlight ?? false,
+        playSeq:   p.playSeq   ?? null,
+      });
     });
 
     const primary = dots[0] ?? null;

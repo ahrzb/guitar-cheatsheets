@@ -15,7 +15,7 @@ export type NoteProps = {
   /**
    * Fret position for this note.
    *
-   * Interpretation depends on the parent `HorizontalChordView` `frets` prop:
+   * Interpretation depends on the parent `Fretboard` `frets` prop:
    *
    *   'relative' (default) — offset from `lowestFret`.
    *     fret=0  → the first visible fret (lowestFret)
@@ -30,6 +30,22 @@ export type NoteProps = {
    * by finding the nearest occurrence within the visible window.
    */
   fret?: number;
+  /**
+   * Render as a secondary (ghost) dot — small dashed outline, no fill.
+   * Use for notes from a parent scale/context that aren't part of the active shape.
+   */
+  secondary?: boolean;
+  /**
+   * Highlight this dot (e.g. during external playback). Adds a bright ring.
+   * The parent toggles this prop as playback progresses.
+   */
+  highlight?: boolean;
+  /**
+   * Step index (0-based) in a `play="custom"` sequence.
+   * HCV collects all dots with this prop set, sorts by value, and plays them in that order.
+   * Only one dot per step index is played; if multiple share a value the first one wins.
+   */
+  playSeq?: number;
 };
 
 export function Note(_: NoteProps): null { return null; }

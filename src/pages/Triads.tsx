@@ -1,4 +1,4 @@
-import { HorizontalChordView, String as FretString, Note } from '../components/HorizontalChordView';
+import { Fretboard, String as FretString, Note } from '../components/Fretboard';
 import type { ReactNode } from 'react';
 
 function TriadExample({ title, description, children }: { title: string; description: string; children: ReactNode }) {
@@ -24,13 +24,13 @@ export default function Triads() {
         description="Tonic and scale known → dots show scale degrees; open strings colored by degree."
       >
         {/* G at fret 3 on e (degree 1), B open (degree 3), G open (degree 1) */}
-        <HorizontalChordView tonic="G" scale="major" frets="absolute" lowestFret={0} numFrets={5} play="arpeggio">
+        <Fretboard tonic="G" scale="major" frets="absolute" lowestFret={0} numFrets={5} play="arpeggio">
           <FretString tune="e">
             <Note scaleDegree="1" />
           </FretString>
           <FretString tune="B" open />
           <FretString tune="G" open />
-        </HorizontalChordView>
+        </Fretboard>
       </TriadExample>
 
       {/* ── Scale mode: tonic inferred from note + scaleDegree ── */}
@@ -39,7 +39,7 @@ export default function Triads() {
         description="No explicit tonic prop — tonic is inferred from note=C + scaleDegree=1. Frets inferred from note names."
       >
         {/* Anchor on B string: C fret 1 → tonic inferred. E=fret0 on e, G=fret0 on G. */}
-        <HorizontalChordView scale="major" frets="absolute" lowestFret={0} numFrets={4} play="arpeggio">
+        <Fretboard scale="major" frets="absolute" lowestFret={0} numFrets={4} play="arpeggio">
           <FretString tune="e">
             <Note note="E" />
           </FretString>
@@ -49,7 +49,7 @@ export default function Triads() {
           <FretString tune="G">
             <Note note="G" />
           </FretString>
-        </HorizontalChordView>
+        </Fretboard>
       </TriadExample>
 
       {/* ── Chord + scale: both label modes available ── */}
@@ -57,7 +57,7 @@ export default function Triads() {
         title="A minor (compact) — scale + chord mode"
         description="Both scale and chordQuality set → toggle between scale degrees (1 b3 5 of A minor) and chord degrees (1 b3 5 of Am). They happen to match here; try the Bm example below for a mismatch."
       >
-        <HorizontalChordView tonic="A" scale="naturalMinor" chordQuality="minor" numFrets={5} play="chord">
+        <Fretboard tonic="A" scale="naturalMinor" chordQuality="minor" numFrets={5} play="chord">
           <FretString tune="e">
             <Note note="E" />
           </FretString>
@@ -67,7 +67,7 @@ export default function Triads() {
           <FretString tune="G">
             <Note note="A" />
           </FretString>
-        </HorizontalChordView>
+        </Fretboard>
       </TriadExample>
 
       {/* ── iii chord: chord degrees vs scale degrees ── */}
@@ -79,7 +79,7 @@ export default function Triads() {
           {/* chord degree view */}
           <div className="space-y-1">
             <p className="text-xs font-mono text-gray-500 dark:text-gray-400">chord degrees (Bm)</p>
-            <HorizontalChordView tonic="B" chordQuality="minor" numFrets={4}>
+            <Fretboard tonic="B" chordQuality="minor" numFrets={4}>
               <FretString tune="e">
                 <Note note="F#" />
               </FretString>
@@ -89,12 +89,12 @@ export default function Triads() {
               <FretString tune="G">
                 <Note note="B" />
               </FretString>
-            </HorizontalChordView>
+            </Fretboard>
           </div>
           {/* scale degree view */}
           <div className="space-y-1">
             <p className="text-xs font-mono text-gray-500 dark:text-gray-400">scale degrees (G major)</p>
-            <HorizontalChordView tonic="G" scale="major" numFrets={4}>
+            <Fretboard tonic="G" scale="major" numFrets={4}>
               <FretString tune="e">
                 <Note note="F#" />
               </FretString>
@@ -104,7 +104,7 @@ export default function Triads() {
               <FretString tune="G">
                 <Note note="B" />
               </FretString>
-            </HorizontalChordView>
+            </Fretboard>
           </div>
         </div>
       </TriadExample>
@@ -114,7 +114,7 @@ export default function Triads() {
         title="Mystery shape — interval mode"
         description="No scale or chord context → no note names known, so frets are specified explicitly (relative to lowestFret=0)."
       >
-        <HorizontalChordView numFrets={5}>
+        <Fretboard numFrets={5}>
           <FretString tune="e">
             <Note fret={0} />
           </FretString>
@@ -124,7 +124,7 @@ export default function Triads() {
           <FretString tune="G">
             <Note fret={1} />
           </FretString>
-        </HorizontalChordView>
+        </Fretboard>
       </TriadExample>
 
       {/* ── Interval mode: open chord, unknown scale ── */}
@@ -132,7 +132,7 @@ export default function Triads() {
         title="Open Em shape — interval mode"
         description="Open strings only, no scale context → intervals from the low E bass note."
       >
-        <HorizontalChordView frets="absolute" lowestFret={0} numFrets={5}>
+        <Fretboard frets="absolute" lowestFret={0} numFrets={5}>
           <FretString tune="e" open />
           <FretString tune="B" open />
           <FretString tune="G" open />
@@ -143,7 +143,7 @@ export default function Triads() {
             <Note fret={2} />
           </FretString>
           <FretString tune="E" open />
-        </HorizontalChordView>
+        </Fretboard>
       </TriadExample>
 
       {/* ── Tuning warps ── */}
@@ -152,11 +152,11 @@ export default function Triads() {
         description="Every adjacent string pair in standard tuning is a perfect 4th (5 st) except G–B, which is a major 3rd (4 st). The −1 warp means any shape crossing that boundary must shift 1 fret higher on the B side."
       >
         {/* Open Em: all three strings happen to be open chord tones — clean warp demo */}
-        <HorizontalChordView tonic="E" chordQuality="minor" frets="absolute" lowestFret={0} numFrets={4} showWarps>
+        <Fretboard tonic="E" chordQuality="minor" frets="absolute" lowestFret={0} numFrets={4} showWarps>
           <FretString tune="e" open />
           <FretString tune="B" open />
           <FretString tune="G" open />
-        </HorizontalChordView>
+        </Fretboard>
       </TriadExample>
 
       <TriadExample
@@ -164,7 +164,7 @@ export default function Triads() {
         description="In drop D the low string drops from E2 to D2 (−2 st), making the D–A interval a perfect 5th (+2 from P4). The power-chord shape shifts: root + 5th becomes frets 0–0 instead of 0–2."
       >
         {/* D major: root D (open low string) + 5th A (open A string) — both fret 0 */}
-        <HorizontalChordView
+        <Fretboard
           tonic="D"
           chordQuality="major"
           frets="absolute"
@@ -175,7 +175,7 @@ export default function Triads() {
         >
           <FretString tune="A" open />
           <FretString tune="D" open />
-        </HorizontalChordView>
+        </Fretboard>
       </TriadExample>
     </div>
   );

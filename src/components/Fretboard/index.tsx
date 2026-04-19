@@ -1,5 +1,5 @@
 /**
- * HorizontalChordView — composable chord diagram for any number of strings.
+ * Fretboard — composable fretboard diagram for any number of strings.
  *
  * Context inference (in priority order):
  *   scale prop set                     → scale-degree context
@@ -13,7 +13,7 @@
  *   chordDegree — chord degrees (available when chordQuality is set)
  */
 
-import { useState, type ReactNode } from 'react';
+import { forwardRef, useImperativeHandle, type ReactNode } from 'react';
 import { PITCH_CLASS_HEX } from '../../utils/musicDegrees';
 import { midiToScientificNote } from '../../utils/noteLabel';
 import type { ColorBy } from '../../types/colorMode';
@@ -26,19 +26,11 @@ import { WarpHalfArrow } from './WarpHalfArrow';
 import { useChordPlayback } from './useChordPlayback';
 
 export { Note, String, type NoteProps, type StringProps } from './descriptors';
-export type { HorizontalChordViewProps };
+export type { FretboardProps };
 
 // ─── Label modes ──────────────────────────────────────────────────────────────
 
-type LabelMode = 'scale' | 'chord' | 'pitch' | 'pitchOct' | 'interval';
-
-const MODE_LABEL: Record<LabelMode, string> = {
-  scale:    'scale',
-  chord:    'chord',
-  pitch:    'pitch',
-  pitchOct: 'pitch+oct',
-  interval: 'interval',
-};
+export type LabelMode = 'scale' | 'chord' | 'pitch' | 'pitchOct' | 'interval';
 
 // ─── Layout constants ─────────────────────────────────────────────────────────
 
@@ -49,9 +41,9 @@ const FRET_W  = 40;
 const DOT_CLS =
   'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold leading-none text-white';
 
-// ─── HorizontalChordView ─────────────────────────────────────────────────────
+// ─── Fretboard ────────────────────────────────────────────────────────────────
 
-type HorizontalChordViewProps = {
+type FretboardProps = {
   tonic?:        string;
   scale?:        string;
   chordQuality?: string;
@@ -79,12 +71,19 @@ type HorizontalChordViewProps = {
    */
   fretRef?:      number;
   /**
+   * Label mode controlling dot text. Defaults to `'scale'` when a scale is set, `'chord'` when
+   * only chordQuality is set, `'pitch'` otherwise.
+   */
+  labelMode?:    LabelMode;
+  /**
    * What note attribute drives dot/cell color coding.
    * Defaults to `'scale'` when a scale is set, `'chord'` when only chordQuality is set, `'pitch'` otherwise.
    */
-  color?:        ColorBy;
-  /** Enable playback. 'arpeggio' = bass→treble one at a time; 'chord' = all at once. */
-  play?:         'arpeggio' | 'chord';
+  colorMode?:    ColorBy;
+  /** Enable playback. 'arpeggio' = bass→treble one at a time; 'chord' = all at once; 'custom' = ordered by Note playSeq prop. */
+  play?:         'arpeggio' | 'chord' | 'custom';
+  /** Hide the built-in play button in the footer. Useful when a parent provides its own transport. Defaults to true. */
+  showPlayButton?: boolean;
   /** Override open-string MIDI values. Defaults to standard guitar tuning. */
   openStringMidis?: Record<string, number>;
   /** Show warp indicators between string pairs whose interval deviates from P4. Defaults to false. */
@@ -99,37 +98,42 @@ type HorizontalChordViewProps = {
   children:      ReactNode;
 };
 
-export function HorizontalChordView({
+/** Imperative handle exposed via `ref` — lets a parent trigger playback without a visible button. */
+export type FretboardHandle = {
+  play:    () => void;
+  canPlay: boolean;
+};
+
+export const Fretboard = forwardRef<FretboardHandle, FretboardProps>(function Fretboard({
   tonic,
   scale,
   chordQuality,
   frets           = 'relative',
   fretRef,
-  color,
+  labelMode:      labelModeProp,
+  colorMode:      colorModeProp,
   play,
+  showPlayButton  = true,
   openStringMidis,
   showWarps       = false,
   lowestFret,
   numFrets        = 5,
   children,
-}: HorizontalChordViewProps) {
+}: FretboardProps, ref) {
   const { ready: guitarReady } = useGuitarAudio();
 
   const { tonicPc, scaleData, chordData, windowStart, refFret, midiMap, rows, rowWarps } =
     buildChordRows({ tonic, scale, chordQuality, frets, fretRef, lowestFret, numFrets, openStringMidis, showWarps, children });
 
-  // Available label modes — pitch & interval always present; degree modes when context is provided.
-  const availableModes: LabelMode[] = ['pitch', 'pitchOct', 'interval'];
-  if (chordData) availableModes.unshift('chord');
-  if (scaleData) availableModes.unshift('scale');
-
-  const defaultMode: LabelMode = scaleData ? 'scale' : chordData ? 'chord' : 'pitch';
+  const defaultMode: LabelMode    = scaleData ? 'scale' : chordData ? 'chord' : 'pitch';
   const defaultColorMode: ColorBy = scaleData ? 'scale' : chordData ? 'chord' : 'pitch';
 
-  const [labelMode, setLabelMode] = useState<LabelMode>(defaultMode);
-  const [colorMode, setColorMode] = useState<ColorBy>(color ?? defaultColorMode);
+  const labelMode = labelModeProp ?? defaultMode;
+  const colorMode = colorModeProp ?? defaultColorMode;
 
-  const { canPlay, handlePlay, playingRows } = useChordPlayback({ play, rows, midiMap, guitarReady });
+  const { canPlay, handlePlay, playingDotKeys } = useChordPlayback({ play, rows, midiMap, guitarReady });
+
+  useImperativeHandle(ref, () => ({ play: handlePlay, canPlay }), [handlePlay, canPlay]);
 
   // ── Interval labels (always computed; root = tonic if known, else bass) ───
 
@@ -216,59 +220,10 @@ export function HorizontalChordView({
     ? 'p-0 bg-gray-600 dark:bg-gray-300'
     : 'box-border border-r border-dashed border-gray-400 p-0 dark:border-gray-500';
 
-  const colorModes: ColorBy[] = ['pitch', 'interval', 'none'];
-  if (chordData) colorModes.unshift('chord');
-  if (scaleData) colorModes.unshift('scale');
-
-  const COLOR_LABEL: Record<ColorBy, string> = {
-    scale: 'scale', chord: 'chord', pitch: 'pitch', interval: 'interval', none: 'none',
-  };
-
   // ── Render ────────────────────────────────────────────────────────────────
 
   return (
-    <div className="inline-flex flex-col gap-1">
-      {/* Label mode toggle */}
-      <div className="flex items-center gap-2">
-        <span className="w-10 text-right text-[9px] font-mono text-gray-400 dark:text-gray-500">label</span>
-        <div className="flex overflow-hidden rounded border border-gray-300 w-fit dark:border-gray-600">
-          {availableModes.map((m) => (
-            <button
-              key={m}
-              onClick={() => setLabelMode(m)}
-              className={`px-2 py-0.5 text-[10px] font-mono transition-colors ${
-                labelMode === m
-                  ? 'bg-gray-700 text-white dark:bg-gray-300 dark:text-gray-900'
-                  : 'bg-white text-gray-500 hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-gray-700'
-              }`}
-            >
-              {MODE_LABEL[m]}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Color mode toggle */}
-      <div className="flex items-center gap-2">
-        <span className="w-10 text-right text-[9px] font-mono text-gray-400 dark:text-gray-500">color</span>
-        <div className="flex overflow-hidden rounded border border-gray-300 w-fit dark:border-gray-600">
-          {colorModes.map((m) => (
-            <button
-              key={m}
-              onClick={() => setColorMode(m)}
-              className={`px-2 py-0.5 text-[10px] font-mono transition-colors ${
-                colorMode === m
-                  ? 'bg-gray-700 text-white dark:bg-gray-300 dark:text-gray-900'
-                  : 'bg-white text-gray-500 hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-gray-700'
-              }`}
-            >
-              {COLOR_LABEL[m]}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="block w-fit max-w-full min-w-0 overflow-x-auto rounded border border-gray-400 bg-amber-50 dark:border-gray-600 dark:bg-gray-900/80">
+    <div className="block w-fit max-w-full min-w-0 overflow-x-auto rounded border border-gray-400 bg-amber-50 dark:border-gray-600 dark:bg-gray-900/80">
         <table className="table-fixed w-max border-collapse text-xs text-stone-700 dark:text-stone-300">
           <colgroup>
             <col style={{ width: `${LABEL_W}px` }} />
@@ -281,7 +236,6 @@ export function HorizontalChordView({
               const openFill   = getOpenCellFill(row);
               const subLabel   = row.isOpen ? getOpenSubLabel(row) : null;
               const isColored  = openFill !== undefined;
-              const isPlaying  = playingRows.has(ri);
 
               const warpBelow  = showWarps && ri < rows.length - 1 ? (rowWarps[ri]      ?? null) : null;
               const hasWarpB   = warpBelow !== null && warpBelow.warp !== 0;
@@ -299,7 +253,6 @@ export function HorizontalChordView({
               return (
                 <tr
                   key={`${row.tune}-${ri}`}
-                  className={isPlaying ? 'bg-yellow-200/60 dark:bg-yellow-400/15' : ''}
                   title={warpTitle}
                 >
                   <th
@@ -327,13 +280,28 @@ export function HorizontalChordView({
                         className={`relative box-border h-12 border-r border-gray-300 px-0 dark:border-gray-700 ${isLast ? 'border-r-0' : ''}${warpBorder}`}
                       >
                         <div className="pointer-events-none absolute inset-x-0 top-1/2 z-0 h-[2px] -translate-y-1/2 bg-gray-400 dark:bg-gray-600" aria-hidden />
-                        {dot && (
-                          <div className="relative z-10 flex h-full items-center justify-center">
-                            <span className={DOT_CLS} style={{ backgroundColor: getDotFill(dot) }}>
-                              {getDotLabel(dot)}
-                            </span>
-                          </div>
-                        )}
+                        {dot && (() => {
+                          const isLit = dot.highlight || playingDotKeys.has(dot.dotKey);
+                          if (dot.secondary) {
+                            return (
+                              <div className="relative z-10 flex h-full items-center justify-center">
+                                <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-dashed border-gray-400 text-[8px] font-mono text-gray-400 dark:border-gray-500 dark:text-gray-500">
+                                  {getDotLabel(dot)}
+                                </span>
+                              </div>
+                            );
+                          }
+                          return (
+                            <div className="relative z-10 flex h-full items-center justify-center">
+                              <span
+                                className={`${DOT_CLS} ${isLit ? 'ring-2 ring-white ring-offset-1 ring-offset-transparent' : ''}`}
+                                style={{ backgroundColor: getDotFill(dot) }}
+                              >
+                                {getDotLabel(dot)}
+                              </span>
+                            </div>
+                          );
+                        })()}
 
                         {/* Warp below — LEFT side: top-half arm sits ABOVE the border (bottom:0 in this row) */}
                         {hasWarpB && isFirst && warpBelow!.warp < 0 && (
@@ -371,13 +339,13 @@ export function HorizontalChordView({
             {/* Footer */}
             <tr className="border-t border-gray-300 bg-amber-100/70 dark:border-gray-700 dark:bg-gray-800/90">
               <th className="box-border border-r border-gray-500 px-0 py-1 text-center font-mono text-[10px] text-gray-500 dark:border-gray-600 dark:text-gray-400">
-                {play ? (
+                {play && showPlayButton ? (
                   <button
                     type="button"
                     disabled={!canPlay}
                     onClick={handlePlay}
-                    aria-label={guitarReady ? 'Play chord' : 'Enable guitar audio in the sidebar first'}
-                    title={guitarReady ? 'Play chord' : 'Enable guitar audio in the sidebar first'}
+                    aria-label={guitarReady ? 'Play' : 'Enable guitar audio in the sidebar first'}
+                    title={guitarReady ? 'Play' : 'Enable guitar audio in the sidebar first'}
                     className="mx-auto flex h-7 w-7 items-center justify-center rounded-md text-gray-500 transition-colors hover:bg-amber-200/80 hover:text-gray-800 disabled:opacity-35 dark:text-gray-400 dark:hover:bg-gray-700/80 dark:hover:text-stone-100"
                   >
                     <svg className="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden>
@@ -404,6 +372,5 @@ export function HorizontalChordView({
           </tbody>
         </table>
       </div>
-    </div>
   );
-}
+});
