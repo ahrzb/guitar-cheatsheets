@@ -41,9 +41,10 @@ const DEGREE_TO_ROMAN_BASE: Record<string, string> = {
  * Compute triad chord quality for each active scale degree.
  *
  * Only includes degrees that form identifiable major / minor / dim / aug triads
- * using exclusively other active scale degrees. The third check prefers a major
- * third (P4 − 1 = 4 st) over a minor third (3 st) on the rare occasion both
- * are present above the same root.
+ * using exclusively other active scale degrees. All four triad shapes are tried
+ * in priority order (major → minor → dim → aug) so the first valid match wins —
+ * this correctly handles exotic scales where a root has both a major and minor
+ * third present (e.g. harmonic minor VII → diminished, not a dropped chord).
  */
 export function computeChordQualities(
   activeSteps: Set<number>,
@@ -55,27 +56,33 @@ export function computeChordQualities(
     const romanBase = DEGREE_TO_ROMAN_BASE[rootDeg];
     if (!romanBase) continue;
 
-    // ── Third (prefer M3 over m3) ──────────────────────────────────────────
-    const hasM3 = activeSteps.has((rootSt + 4) % 12);
-    const hasm3 = activeSteps.has((rootSt + 3) % 12);
-    if (!hasM3 && !hasm3) continue;
-    const thirdOffset = hasM3 ? 4 : 3;
-    const thirdSt     = (rootSt + thirdOffset) % 12;
+    // ── Try each standard triad shape in quality-priority order ───────────
+    // Checking all four shapes (rather than pre-filtering the third) handles
+    // the edge case where a root has BOTH a major and minor third in the scale
+    // (e.g. harmonic minor VII: G# has both B=m3 and C=M3 above it, but only
+    // the m3+d5 combination forms a valid triad — vii°).
+    const TRIAD_SHAPES = [
+      [4, 7, 'major'      as TriadQuality],
+      [3, 7, 'minor'      as TriadQuality],
+      [3, 6, 'diminished' as TriadQuality],
+      [4, 8, 'augmented'  as TriadQuality],
+    ] as const;
 
-    // ── Fifth (P5 first, then d5, then A5) ────────────────────────────────
-    const fifthOffset = ([7, 6, 8] as const).find(
-      (o) => activeSteps.has((rootSt + o) % 12),
-    );
-    if (fifthOffset === undefined) continue;
+    let matchShape: { thirdOffset: number; fifthOffset: number; quality: TriadQuality } | null = null;
+    for (const [tOff, fOff, q] of TRIAD_SHAPES) {
+      if (
+        activeSteps.has((rootSt + tOff) % 12) &&
+        activeSteps.has((rootSt + fOff) % 12)
+      ) {
+        matchShape = { thirdOffset: tOff, fifthOffset: fOff, quality: q };
+        break;
+      }
+    }
+    if (!matchShape) continue;
+
+    const { thirdOffset, fifthOffset, quality } = matchShape;
+    const thirdSt = (rootSt + thirdOffset) % 12;
     const fifthSt = (rootSt + fifthOffset) % 12;
-
-    // ── Quality ────────────────────────────────────────────────────────────
-    let quality: TriadQuality;
-    if      (thirdOffset === 4 && fifthOffset === 7) quality = 'major';
-    else if (thirdOffset === 3 && fifthOffset === 7) quality = 'minor';
-    else if (thirdOffset === 3 && fifthOffset === 6) quality = 'diminished';
-    else if (thirdOffset === 4 && fifthOffset === 8) quality = 'augmented';
-    else continue; // non-standard combination (e.g. M3 + d5)
 
     // ── Roman numeral ──────────────────────────────────────────────────────
     const isUpper = quality === 'major' || quality === 'augmented';
