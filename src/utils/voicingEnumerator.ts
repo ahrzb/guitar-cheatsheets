@@ -186,7 +186,7 @@ export function placeVoicingShapeOnNeck(
 
     const minAbs = Math.min(...notes.map(n => n.fret));
     const maxAbs = Math.max(...notes.map(n => n.fret));
-    if (minAbs < 1 || maxAbs > maxFret) continue;
+    if (minAbs < 0 || maxAbs > maxFret) continue;
 
     result.push({ notes, span: shape.span, shapeIdx, placementId: _nextId++ });
   }

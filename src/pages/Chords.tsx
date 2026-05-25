@@ -1,21 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useGuitarAudio } from '../audio/useGuitarAudio';
-import ScaleSearchCombobox, { type ScaleSearchComboboxHandle } from '../components/ScaleSearchCombobox';
 import { Fretboard, Note as FretboardNote, String as FretboardString, type FretboardHandle } from '../components/Fretboard';
-import {
-  DEFAULT_PICKER,
-  FLAT_SCALE_OPTIONS,
-  catalogKeyForActiveSteps,
-  findScale,
-} from '../data/scaleHierarchy';
-import {
-  buildScaleFromHierarchy,
-  buildScaleFromPickerKey,
-  degreeSetsFromScale,
-} from '../utils/catalogScale';
-import { computeChordQualities, type ChordQualityInfo } from '../utils/chordQuality';
 import { degreeLabelForSemitone } from '../utils/chromaticDegreeLabels';
-import { DEGREE_HEX } from '../utils/musicDegrees';
 import { PITCH_CLASS_NAMES } from '../utils/noteLabel';
 import {
   getAllPlacedVoicings,
@@ -25,7 +11,31 @@ import {
   type PlacedVoicing,
 } from '../utils/voicingEnumerator';
 
-// ─── Tonic picker ────────────────────────────────────────────────────────────
+// ─── Chord quality catalog ────────────────────────────────────────────────────
+
+const CHORD_QUALITIES: Array<{
+  id: string;
+  label: string;
+  suffix: string;
+  intervals: number[];
+}> = [
+  { id: 'maj',   label: 'maj',  suffix: '',     intervals: [0, 4, 7]      },
+  { id: 'min',   label: 'm',    suffix: 'm',    intervals: [0, 3, 7]      },
+  { id: 'dim',   label: '°',    suffix: '°',    intervals: [0, 3, 6]      },
+  { id: 'aug',   label: '+',    suffix: '+',    intervals: [0, 4, 8]      },
+  { id: 'sus2',  label: 'sus2', suffix: 'sus2', intervals: [0, 2, 7]      },
+  { id: 'sus4',  label: 'sus4', suffix: 'sus4', intervals: [0, 5, 7]      },
+  { id: 'maj7',  label: 'Δ7',   suffix: 'Δ7',   intervals: [0, 4, 7, 11]  },
+  { id: 'min7',  label: 'm7',   suffix: 'm7',   intervals: [0, 3, 7, 10]  },
+  { id: 'dom7',  label: '7',    suffix: '7',    intervals: [0, 4, 7, 10]  },
+  { id: 'hdim7', label: 'ø7',   suffix: 'ø7',   intervals: [0, 3, 6, 10]  },
+  { id: 'dim7',  label: '°7',   suffix: '°7',   intervals: [0, 3, 6, 9]   },
+  { id: 'mmaj7', label: 'mΔ7',  suffix: 'mΔ7',  intervals: [0, 3, 7, 11]  },
+];
+
+type ChordQuality = typeof CHORD_QUALITIES[number];
+
+// ─── Tonic picker ─────────────────────────────────────────────────────────────
 
 function TonicPicker({ value, onChange }: { value: number; onChange: (pc: number) => void }) {
   return (
@@ -48,35 +58,36 @@ function TonicPicker({ value, onChange }: { value: number; onChange: (pc: number
   );
 }
 
-// ─── Chord chip ──────────────────────────────────────────────────────────────
+// ─── Quality picker ───────────────────────────────────────────────────────────
 
-function ChordChip({
-  info,
-  selected,
-  onClick,
+function QualityPicker({
+  value,
+  onChange,
 }: {
-  info: ChordQualityInfo;
-  selected: boolean;
-  onClick: () => void;
+  value: ChordQuality | null;
+  onChange: (q: ChordQuality) => void;
 }) {
-  const bg = DEGREE_HEX[info.rootDeg] ?? '#888';
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      style={{ backgroundColor: selected ? bg : undefined, borderColor: bg }}
-      className={`rounded-lg border-2 px-3 py-1 text-sm font-semibold transition-all ${
-        selected
-          ? 'text-white shadow-md'
-          : 'bg-white text-stone-700 hover:text-stone-900 dark:bg-gray-900 dark:text-stone-300'
-      }`}
-    >
-      {info.romanNumeral}
-    </button>
+    <div className="flex flex-wrap gap-1">
+      {CHORD_QUALITIES.map((q) => (
+        <button
+          key={q.id}
+          type="button"
+          onClick={() => onChange(q)}
+          className={`rounded px-3 py-1 text-xs font-semibold transition-colors ${
+            value?.id === q.id
+              ? 'bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900'
+              : 'bg-stone-100 text-stone-700 hover:bg-stone-200 dark:bg-gray-800 dark:text-stone-300 dark:hover:bg-gray-700'
+          }`}
+        >
+          {q.label}
+        </button>
+      ))}
+    </div>
   );
 }
 
-// ─── String count filter ────────────────────────────────────────────────────
+// ─── String count filter ──────────────────────────────────────────────────────
 
 const STRING_FILTERS: Array<{ label: string; value: number | null }> = [
   { label: '3 strings', value: 3 },
@@ -84,79 +95,22 @@ const STRING_FILTERS: Array<{ label: string; value: number | null }> = [
   { label: 'All',       value: null },
 ];
 
-// ─── Chords page ─────────────────────────────────────────────────────────────
+// ─── Chords page ──────────────────────────────────────────────────────────────
 
 export default function Chords() {
-  const [degreeSets, setDegreeSets] = useState(() =>
-    degreeSetsFromScale(
-      buildScaleFromHierarchy(
-        findScale(DEFAULT_PICKER.familyId, DEFAULT_PICKER.branchId, DEFAULT_PICKER.scaleId),
-        DEFAULT_PICKER,
-      ),
-    ),
-  );
-  const activeSteps = degreeSets.active;
-
   const [tonicPitchClass, setTonicPitchClass] = useState(9); // A
-  const [selectedRootSt, setSelectedRootSt] = useState<number | null>(null);
+  const [selectedQuality, setSelectedQuality] = useState<ChordQuality | null>(null);
   const [stringCountFilter, setStringCountFilter] = useState<number | null>(3);
-  const [hoveredCell, setHoveredCell] = useState<{ tune: string; fret: number } | null>(null);
+  const [hoveredVoicing, setHoveredVoicing] = useState<PlacedVoicing | null>(null);
 
   const { ready: guitarReady } = useGuitarAudio();
-  const scaleSearchRef = useRef<ScaleSearchComboboxHandle>(null);
   const fretboardRef = useRef<FretboardHandle>(null);
 
-  const resolvedCatalogKey = useMemo(
-    () => catalogKeyForActiveSteps(FLAT_SCALE_OPTIONS, activeSteps),
-    [activeSteps],
-  );
-
-  const onScalePick = useCallback((value: string, tonic?: number) => {
-    if (value === '__custom__') return;
-    setDegreeSets(degreeSetsFromScale(buildScaleFromPickerKey(value)));
-    if (tonic !== undefined) setTonicPitchClass(((tonic % 12) + 12) % 12);
-    setSelectedRootSt(null);
-  }, []);
-
-  // Diatonic chords for the active scale
-  const chordQualities = useMemo(() => computeChordQualities(activeSteps), [activeSteps]);
-
-  // Sorted by scale degree (semitone order)
-  const sortedChords = useMemo<[number, ChordQualityInfo][]>(
-    () => [...chordQualities.entries()].sort((a, b) => a[0] - b[0]),
-    [chordQualities],
-  );
-
-  // Selected chord info
-  const selectedChord = useMemo(
-    () => (selectedRootSt !== null ? chordQualities.get(selectedRootSt) ?? null : null),
-    [chordQualities, selectedRootSt],
-  );
-
-  // Intervals relative to chord root (not scale tonic)
-  const chordIntervals = useMemo(() => {
-    if (!selectedChord) return null;
-    const { rootSt, thirdSt, fifthSt } = selectedChord;
-    return [
-      0,
-      (thirdSt - rootSt + 12) % 12,
-      (fifthSt - rootSt + 12) % 12,
-    ];
-  }, [selectedChord]);
-
-  // Pitch class of the chord root
-  const chordTonicPc = useMemo(() => {
-    if (!selectedChord) return null;
-    return (tonicPitchClass + selectedChord.rootSt) % 12;
-  }, [selectedChord, tonicPitchClass]);
-
-  // All placed voicings for the selected chord
   const allPlacedVoicings = useMemo(() => {
-    if (!chordIntervals || chordTonicPc === null) return [];
-    return getAllPlacedVoicings(chordIntervals, chordTonicPc, { maxSpan: 4 });
-  }, [chordIntervals, chordTonicPc]);
+    if (!selectedQuality) return [];
+    return getAllPlacedVoicings(selectedQuality.intervals, tonicPitchClass, { maxSpan: 4 });
+  }, [selectedQuality, tonicPitchClass]);
 
-  // Filtered by string count
   const filteredVoicings = useMemo(
     () =>
       stringCountFilter === null
@@ -165,7 +119,6 @@ export default function Chords() {
     [allPlacedVoicings, stringCountFilter],
   );
 
-  // Map (tune:fret) → PlacedVoicing for hover/click
   const cellToVoicing = useMemo(() => {
     const map = new Map<string, PlacedVoicing>();
     for (const v of filteredVoicings) {
@@ -177,14 +130,12 @@ export default function Chords() {
     return map;
   }, [filteredVoicings]);
 
-  const hoveredVoicing = useMemo(() => {
-    if (!hoveredCell) return null;
-    return cellToVoicing.get(`${hoveredCell.tune}:${hoveredCell.fret}`) ?? null;
-  }, [hoveredCell, cellToVoicing]);
-
+  // Only update on cells that belong to a voicing; keep last highlight over empty cells
   const onCellHover = useCallback((cell: { tune: string; fret: number } | null) => {
-    setHoveredCell(cell);
-  }, []);
+    if (cell === null) { setHoveredVoicing(null); return; }
+    const voicing = cellToVoicing.get(`${cell.tune}:${cell.fret}`);
+    if (voicing !== undefined) setHoveredVoicing(voicing);
+  }, [cellToVoicing]);
 
   const onCellClick = useCallback((tune: string, fret: number) => {
     const voicing = cellToVoicing.get(`${tune}:${fret}`);
@@ -194,52 +145,22 @@ export default function Chords() {
     );
   }, [cellToVoicing]);
 
-  // Which chord's root note name to show in the subtitle
   const chordLabel = useMemo(() => {
-    if (!selectedChord) return null;
-    const rootName = PITCH_CLASS_NAMES[(tonicPitchClass + selectedChord.rootSt) % 12];
-    return `${rootName} ${selectedChord.quality}`;
-  }, [selectedChord, tonicPitchClass]);
+    if (!selectedQuality) return null;
+    const root = PITCH_CLASS_NAMES[tonicPitchClass] ?? '';
+    return `${root}${selectedQuality.suffix}`;
+  }, [selectedQuality, tonicPitchClass]);
 
   return (
     <div className="w-full min-w-0 max-w-full space-y-6">
-      {/* Scale + Tonic */}
-      <div className="flex w-full min-w-0 flex-col gap-3">
-        <div className="flex w-full min-w-0 flex-wrap items-center gap-2">
-          <div className="min-w-0 flex-1 basis-48">
-            <ScaleSearchCombobox
-              ref={scaleSearchRef}
-              flatOptions={FLAT_SCALE_OPTIONS}
-              value={resolvedCatalogKey ?? '__custom__'}
-              isCustom={resolvedCatalogKey === null}
-              onPick={onScalePick}
-              containerClassName="relative w-full min-w-0 max-w-full"
-              showSelectionCaption={false}
-            />
-          </div>
-        </div>
-        <TonicPicker value={tonicPitchClass} onChange={setTonicPitchClass} />
-      </div>
-
-      {/* Chord selector */}
+      {/* Root + Quality */}
       <div className="space-y-2">
-        <p className="text-xs font-semibold uppercase tracking-wide text-stone-400 dark:text-stone-500">
-          Diatonic chords — select one
-        </p>
-        <div className="flex flex-wrap gap-2">
-          {sortedChords.map(([rootSt, info]) => (
-            <ChordChip
-              key={rootSt}
-              info={info}
-              selected={selectedRootSt === rootSt}
-              onClick={() => setSelectedRootSt(r => r === rootSt ? null : rootSt)}
-            />
-          ))}
-        </div>
+        <TonicPicker value={tonicPitchClass} onChange={setTonicPitchClass} />
+        <QualityPicker value={selectedQuality} onChange={setSelectedQuality} />
       </div>
 
-      {/* String count filter + chord name */}
-      {selectedChord && (
+      {/* Filter row */}
+      {selectedQuality && (
         <div className="flex flex-wrap items-center gap-3">
           {chordLabel && (
             <span className="text-sm font-medium text-stone-600 dark:text-stone-400">
@@ -266,11 +187,11 @@ export default function Chords() {
       )}
 
       {/* Fretboard */}
-      {selectedChord ? (
+      {selectedQuality ? (
         <section aria-label={`${chordLabel ?? 'Chord'} voicings on fretboard`}>
           {filteredVoicings.length === 0 ? (
             <p className="text-sm text-stone-400 dark:text-stone-500">
-              No movable voicings found for this filter.
+              No voicings found for this filter.
             </p>
           ) : (
             <Fretboard
@@ -278,7 +199,7 @@ export default function Chords() {
               fluid
               frets="absolute"
               lowestFret={0}
-              numFrets={22}
+              numFrets={23}
               openStringMidis={VOICING_OPEN_MIDIS}
               colorMode="scale"
               labelMode="scale"
@@ -310,7 +231,7 @@ export default function Chords() {
         </section>
       ) : (
         <p className="text-sm text-stone-400 dark:text-stone-500">
-          Select a chord above to see its voicings on the neck.
+          Select a chord quality above to see its voicings on the neck.
         </p>
       )}
     </div>
