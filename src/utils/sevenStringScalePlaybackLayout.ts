@@ -5,9 +5,18 @@ import {
 
 const NUM_STRINGS = 7;
 
+/** HCV-compatible tune names for a 7-string guitar (high→low). Lowercase avoids key collisions (e vs E, b vs B). */
+export const SEVEN_STRING_HCV_TUNES = ['e', 'B', 'G', 'D', 'A', 'E', 'b'] as const;
+
+/** Open-string MIDI values keyed by HCV tune name. */
+export const SEVEN_STRING_HCV_MIDI_MAP: Record<string, number> = {
+  e: 64, B: 59, G: 55, D: 50, A: 45, E: 40, b: 35,
+};
+
 /**
  * One scale-dot cell that matches `midi`, for arpeggio / playback UI.
  * When the same MIDI exists in several places (unisons), picks lowest fret then top string (smallest index).
+ * Returns a dotKey in HCV format: "${tune}:${fret}".
  */
 export function primaryScaleDotKeyForMidi(
   midi: number,
@@ -34,5 +43,7 @@ export function primaryScaleDotKeyForMidi(
       }
     }
   }
-  return best != null ? `${best.s}-${best.fret}` : null;
+  if (best == null) return null;
+  const tune = SEVEN_STRING_HCV_TUNES[best.s];
+  return tune != null ? `${tune}:${best.fret}` : null;
 }

@@ -29,6 +29,18 @@ export function HelpNavIcon({ className = cls }: { className?: string }) {
 }
 
 /** Sound waves — ear / dictation */
+/** Three-note stack — triads */
+export function TriadsNavIcon({ className = cls }: { className?: string }) {
+  return (
+    <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M7 17V7l5-2v10M7 7l5-2" />
+      <circle cx={16} cy={8} r={1.75} fill="currentColor" stroke="none" />
+      <circle cx={16} cy={12} r={1.75} fill="currentColor" stroke="none" />
+      <circle cx={16} cy={16} r={1.75} fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
 export function EarTrainingNavIcon({ className = cls }: { className?: string }) {
   return (
     <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden>

@@ -1,4 +1,4 @@
-import type { HoverMode } from '../types/chordDiagram';
+import type { HoverMode } from '../types/fretboardHover';
 import { SEMITONE_TO_DEGREE_LABEL } from './musicDegrees';
 
 /** One chromatic step from tonic; labels align with Scales picker and fretboard colors. */

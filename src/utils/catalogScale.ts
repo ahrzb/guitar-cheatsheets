@@ -5,7 +5,7 @@ import {
   parsePickerKey,
   type HierarchyScale,
 } from '../data/scaleHierarchy';
-import type { HoverMode } from '../types/chordDiagram';
+import type { HoverMode } from '../types/fretboardHover';
 import type { Scale, ScaleCatalogRef } from '../types/scale';
 import { intervalsAndDegreesFromSteps } from './chromaticDegreeLabels';
 

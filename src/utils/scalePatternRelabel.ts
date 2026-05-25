@@ -32,7 +32,10 @@ const AEOLIAN_ST: Record<string, number> = {
 export const PENTATONIC_MODES = [
   { label: 'Minor pentatonic (1 · ♭3 · 4 · 5 · ♭7)', modeRootSt: 0 },
   { label: 'Major pentatonic (1 · 2 · 3 · 5 · 6)', modeRootSt: 3 },
-  { label: 'Suspended pent (1 · 2 · 4 · 5 · ♭7)', modeRootSt: 5 },
+  {
+    label: 'Dominant pentatonic / mixolydian pent (1 · 2 · 4 · 5 · ♭7)',
+    modeRootSt: 5,
+  },
   { label: 'Blues / Phrygian pent (1 · ♭3 · 4 · ♭6 · ♭7)', modeRootSt: 7 },
   {
     label: 'Ritusen / yo — root on ♭7 (1 · 2 · 4 · 5 · 6)',

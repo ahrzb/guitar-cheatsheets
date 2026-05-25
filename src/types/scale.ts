@@ -7,7 +7,7 @@ export type ScaleCatalogRef = {
 
 /**
  * Resolved catalog scale: stable identity, UI labels, pitch classes from tonic,
- * and parallel degree symbols (same interval/degree pairing as chord diagram hover mode).
+ * and parallel degree symbols (same interval/degree pairing as fretboard hover hints).
  */
 export type Scale = ScaleCatalogRef & {
   /** Encoded `familyId|branchId|scaleId` for combobox values. */

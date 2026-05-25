@@ -56,23 +56,44 @@ export const DEGREE_COLORS: Record<string, string> = {
   '7': 'bg-rose-600 text-white',
 };
 
-/** Solid fills for SVG (matches DEGREE_COLORS). */
+/**
+ * Solid fills for SVG by absolute pitch class 0–11 (C…B).
+ * Colors mirror DEGREE_HEX mapped to C as tonic, so pitch mode and degree mode
+ * look identical for a C-rooted scale/chord.
+ * Hex values match the Tailwind v4 OKLCH palette (converted to sRGB hex).
+ */
+export const PITCH_CLASS_HEX: Record<number, string> = {
+  0:  '#fe9a00', // C   — amber-500   (≡ degree 1)
+  1:  '#f6339a', // C#  — pink-500    (≡ degree b2)
+  2:  '#00bba7', // D   — teal-500    (≡ degree 2)
+  3:  '#00a63e', // D#  — green-600   (≡ degree b3)
+  4:  '#00d492', // E   — emerald-400 (≡ degree 3)
+  5:  '#ff6900', // F   — orange-500  (≡ degree 4)
+  6:  '#fb2c36', // F#  — red-500     (≡ degree b5)
+  7:  '#2b7fff', // G   — blue-500    (≡ degree 5)
+  8:  '#7c86ff', // G#  — indigo-400  (≡ degree b6)
+  9:  '#00b8db', // A   — cyan-500    (≡ degree 6)
+  10: '#ad46ff', // A#  — purple-500  (≡ degree b7)
+  11: '#ec003f', // B   — rose-600    (≡ degree 7)
+};
+
+/** Solid fills for SVG — matches DEGREE_COLORS (Tailwind v4 OKLCH palette, converted to sRGB hex). */
 export const DEGREE_HEX: Record<string, string> = {
-  '1': '#f59e0b',
-  b2: '#ec4899',
-  '#1': '#ec4899',
-  '2': '#14b8a6',
-  b3: '#16a34a',
-  '#2': '#16a34a',
-  '3': '#34d399',
-  '4': '#f97316',
-  b5: '#ef4444',
-  '#4': '#ef4444',
-  '5': '#3b82f6',
-  b6: '#818cf8',
-  '#5': '#818cf8',
-  '6': '#06b6d4',
-  b7: '#a855f7',
-  '#6': '#a855f7',
-  '7': '#e11d48',
+  '1': '#fe9a00', // amber-500
+  b2:  '#f6339a', // pink-500
+  '#1':'#f6339a',
+  '2': '#00bba7', // teal-500
+  b3:  '#00a63e', // green-600
+  '#2':'#00a63e',
+  '3': '#00d492', // emerald-400
+  '4': '#ff6900', // orange-500
+  b5:  '#fb2c36', // red-500
+  '#4':'#fb2c36',
+  '5': '#2b7fff', // blue-500
+  b6:  '#7c86ff', // indigo-400
+  '#5':'#7c86ff',
+  '6': '#00b8db', // cyan-500
+  b7:  '#ad46ff', // purple-500
+  '#6':'#ad46ff',
+  '7': '#ec003f', // rose-600
 };
