@@ -1,5 +1,6 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { canPlayGuitarPhrase, playGuitarPhrase } from '../../audio/guitarPhrase';
+import { ELECTRIC_GUITAR_LOW_MIDI, ELECTRIC_GUITAR_HIGH_MIDI } from '../../audio/electricGuitar';
 import { PLAY_BPM, PLAY_NOTE_BEATS, PLAY_GAP_BEATS, CHORD_BEATS } from './musicData';
 import type { RowData } from './buildChordRows';
 
@@ -17,6 +18,7 @@ export type UseChordPlaybackProps = {
 export type UseChordPlaybackResult = {
   canPlay:           boolean;
   handlePlay:        () => void;
+  handlePlayChord:   (scaleDegrees: string[]) => void;
   playingDotKeys:    ReadonlySet<string>;
 };
 
@@ -67,9 +69,10 @@ export function useChordPlayback({
         : [...playableRows].reverse().map(r => ({ midi: r.midi, beats: PLAY_NOTE_BEATS }))
     : null;
 
-  // Keep a ref to latest values so handlePlay doesn't need to be recreated on every render.
-  const playStateRef = useRef({ playableRows, playSequence, play });
-  playStateRef.current = { playableRows, playSequence, play };
+  // Keep a ref to latest values so handlePlay / handlePlayChord don't need to be
+  // recreated on every render.
+  const playStateRef = useRef({ playableRows, playSequence, play, rows, midiMap });
+  playStateRef.current = { playableRows, playSequence, play, rows, midiMap };
 
   const canPlay = play !== undefined && guitarReady && playSequence !== null && canPlayGuitarPhrase(playSequence);
 
@@ -114,6 +117,74 @@ export function useChordPlayback({
     });
   }, []);
 
+  /**
+   * Arpeggiate a chord defined by scale degree labels (e.g. ['1','3','5']).
+   * Finds all matching non-secondary dots on the fretboard, deduplicates by
+   * pitch class (keeping the lowest occurrence), then plays them ascending.
+   * Highlights every dot sharing the same pitch class when each step sounds.
+   */
+  const handlePlayChord = useCallback((scaleDegrees: string[]) => {
+    const { rows: currentRows, midiMap: currentMidiMap } = playStateRef.current;
+    const degreeSet = new Set(scaleDegrees);
+
+    // Collect all matching dots
+    const all: Array<{ midi: number; dotKey: string; pc: number }> = [];
+    currentRows.forEach((row) => {
+      const openMidi = currentMidiMap[row.tune];
+      if (openMidi === undefined) return;
+      row.dots.forEach((dot) => {
+        if (!dot.secondary && dot.scaleDeg && degreeSet.has(dot.scaleDeg)) {
+          const midi = openMidi + dot.fret;
+          // Skip notes outside the sampled guitar range — out-of-range notes make
+          // canPlayGuitarPhrase return false and block the whole sequence.
+          if (midi < ELECTRIC_GUITAR_LOW_MIDI || midi > ELECTRIC_GUITAR_HIGH_MIDI) return;
+          all.push({ midi, dotKey: dot.dotKey, pc: ((midi % 12) + 12) % 12 });
+        }
+      });
+    });
+
+    if (all.length === 0) return;
+
+    // Sort ascending by pitch
+    all.sort((a, b) => a.midi - b.midi);
+
+    // One occurrence per pitch class (lowest fret / pitch)
+    const seenPc = new Set<number>();
+    const unique = all.filter(({ pc }) => {
+      if (seenPc.has(pc)) return false;
+      seenPc.add(pc);
+      return true;
+    });
+
+    const seq: PlaySeq = unique.map(({ midi }) => ({ midi, beats: PLAY_NOTE_BEATS }));
+    if (!canPlayGuitarPhrase(seq)) return;
+
+    cancelPlayRef.current?.();
+    cancelPlayRef.current = null;
+    const gen = ++playGenRef.current;
+    setPlayingDotKeys(new Set());
+
+    cancelPlayRef.current = playGuitarPhrase({
+      bpm: PLAY_BPM,
+      sequence: seq,
+      gapBeats: PLAY_GAP_BEATS,
+      highlight: {
+        onAttack: ({ soundIndex }) => {
+          if (playGenRef.current !== gen) return;
+          const { pc } = unique[soundIndex]!;
+          // Highlight every dot sharing this pitch class
+          setPlayingDotKeys(
+            new Set(all.filter((n) => n.pc === pc).map((n) => n.dotKey)),
+          );
+        },
+        onRelease: () => {
+          if (playGenRef.current !== gen) return;
+          setPlayingDotKeys(new Set());
+        },
+      },
+    });
+  }, []);
+
   useEffect(() => {
     return () => {
       playGenRef.current += 1;
@@ -122,5 +193,5 @@ export function useChordPlayback({
     };
   }, []);
 
-  return { canPlay, handlePlay, playingDotKeys };
+  return { canPlay, handlePlay, handlePlayChord, playingDotKeys };
 }

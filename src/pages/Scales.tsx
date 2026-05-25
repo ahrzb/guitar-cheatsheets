@@ -31,6 +31,7 @@ import {
 } from '../utils/scalePatternRelabel';
 import { rotateIntervalSetWithActive, rotateScaleMode } from '../utils/rotateScaleMode';
 import { degreeLabelForSemitone } from '../utils/chromaticDegreeLabels';
+import { computeChordQualities } from '../utils/chordQuality';
 import { SEVEN_STRING_HCV_TUNES, SEVEN_STRING_HCV_MIDI_MAP } from '../utils/sevenStringScalePlaybackLayout';
 
 function buildOverview(
@@ -249,6 +250,34 @@ export default function Scales() {
     setTonicPitchClass((t) => (t + st) % 12);
   };
 
+  // ── Chord quality / arpeggio ──────────────────────────────────────────────
+
+  const chordQualities = useMemo(
+    () => computeChordQualities(activeSteps),
+    [activeSteps],
+  );
+
+  const onPlayChord = useCallback((rootSt: number) => {
+    const info = chordQualities.get(rootSt);
+    if (!info || !fretboardRef.current) return;
+    fretboardRef.current.playChord([info.rootDeg, info.thirdDeg, info.fifthDeg]);
+  }, [chordQualities]);
+
+  const [hoveredChordRootSt, setHoveredChordRootSt] = useState<number | null>(null);
+
+  const hoveredChordDegrees = useMemo(() => {
+    if (hoveredChordRootSt === null) return undefined;
+    const info = chordQualities.get(hoveredChordRootSt);
+    if (!info) return undefined;
+    return [info.rootDeg, info.thirdDeg, info.fifthDeg];
+  }, [hoveredChordRootSt, chordQualities]);
+
+  const onHoverChord = useCallback((rootSt: number | null) => {
+    setHoveredChordRootSt(rootSt);
+  }, []);
+
+  // ─────────────────────────────────────────────────────────────────────────
+
   const actionsRef = useRef({
     onTransposeKey,
     onRotateMode,
@@ -365,6 +394,8 @@ export default function Scales() {
           onRotateModeKeepPitches={onRotateModeKeepPitches}
           onTransposeKey={onTransposeKey}
           onPickKeyFromInterval={onPickKeyFromInterval}
+          onPlayChord={onPlayChord}
+          onHoverChord={onHoverChord}
           parseError={!parsed.ok ? parsed.error : null}
           tonicPitchClass={tonicPitchClass}
         />
@@ -387,6 +418,7 @@ export default function Scales() {
             showPlayButton={false}
             colorMode="scale"
             labelMode={labelKind === 'notes' ? 'pitch' : 'scale'}
+            highlightDegrees={hoveredChordDegrees}
           >
             {SEVEN_STRING_HCV_TUNES.map((tune) => {
               const openPc = SEVEN_STRING_HCV_MIDI_MAP[tune]! % 12;

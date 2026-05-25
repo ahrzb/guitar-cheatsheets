@@ -13,7 +13,7 @@
  *   chordDegree — chord degrees (available when chordQuality is set)
  */
 
-import { forwardRef, useImperativeHandle, useState, type ReactNode } from 'react';
+import { forwardRef, useImperativeHandle, useMemo, useState, type ReactNode } from 'react';
 import { PITCH_CLASS_HEX } from '../../utils/musicDegrees';
 import { midiToScientificNote, PITCH_CLASS_NAMES } from '../../utils/noteLabel';
 import type { ColorBy } from '../../types/colorMode';
@@ -89,6 +89,12 @@ type FretboardProps = {
   /** Show warp indicators between string pairs whose interval deviates from P4. Defaults to false. */
   showWarps?: boolean;
   /**
+   * Scale degree labels whose dots should show the highlight ring (same style as playback).
+   * Useful for previewing a chord on hover before the arpeggio fires.
+   * E.g. ['1', '3', '5'] lights up all root/third/fifth dots.
+   */
+  highlightDegrees?: string[];
+  /**
    * When true, the diagram stretches to fill its container width (with overflow-x-auto
    * for very narrow screens). When false (default), the diagram is exactly as wide as
    * its content — suitable for inline or card contexts like Triads.
@@ -115,8 +121,10 @@ type FretboardProps = {
 
 /** Imperative handle exposed via `ref` — lets a parent trigger playback without a visible button. */
 export type FretboardHandle = {
-  play:    () => void;
-  canPlay: boolean;
+  play:       () => void;
+  canPlay:    boolean;
+  /** Arpeggiate the chord defined by the given scale degree labels (e.g. ['1','3','5']). */
+  playChord:  (scaleDegrees: string[]) => void;
 };
 
 export const Fretboard = forwardRef<FretboardHandle, FretboardProps>(function Fretboard({
@@ -131,6 +139,7 @@ export const Fretboard = forwardRef<FretboardHandle, FretboardProps>(function Fr
   showPlayButton  = true,
   openStringMidis,
   showWarps       = false,
+  highlightDegrees,
   fluid           = false,
   maxWidth,
   lowestFret,
@@ -148,9 +157,15 @@ export const Fretboard = forwardRef<FretboardHandle, FretboardProps>(function Fr
   const labelMode = labelModeProp ?? defaultMode;
   const colorMode = colorModeProp ?? defaultColorMode;
 
-  const { canPlay, handlePlay, playingDotKeys } = useChordPlayback({ play, rows, midiMap, guitarReady });
+  const { canPlay, handlePlay, handlePlayChord, playingDotKeys } = useChordPlayback({ play, rows, midiMap, guitarReady });
 
-  useImperativeHandle(ref, () => ({ play: handlePlay, canPlay }), [handlePlay, canPlay]);
+  // Pre-build a Set so the per-dot isLit check is O(1).
+  const highlightDegreeSet = useMemo(
+    () => new Set(highlightDegrees ?? []),
+    [highlightDegrees],
+  );
+
+  useImperativeHandle(ref, () => ({ play: handlePlay, canPlay, playChord: handlePlayChord }), [handlePlay, canPlay, handlePlayChord]);
 
   const [hoveredCell, setHoveredCell] = useState<{ tune: string; fret: number } | null>(null);
 
@@ -337,7 +352,8 @@ export const Fretboard = forwardRef<FretboardHandle, FretboardProps>(function Fr
                           );
                         })()}
                         {dot && (() => {
-                          const isLit = dot.highlight || playingDotKeys.has(dot.dotKey);
+                          const isLit = dot.highlight || playingDotKeys.has(dot.dotKey)
+                            || (dot.scaleDeg != null && highlightDegreeSet.has(dot.scaleDeg));
                           if (dot.secondary) {
                             return (
                               <div className="relative z-10 flex h-full items-center justify-center">

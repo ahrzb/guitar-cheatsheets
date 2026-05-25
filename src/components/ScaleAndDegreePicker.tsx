@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useMemo, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { PITCH_CLASS_NAMES } from '../utils/noteLabel';
 import { DEGREE_COLORS } from '../utils/musicDegrees';
@@ -6,6 +6,7 @@ import {
   CHROMATIC_DEGREE_SLOTS,
   type ChromaticDegreeSlot,
 } from '../utils/chromaticDegreeLabels';
+import { computeChordQualities } from '../utils/chordQuality';
 
 const TOOLTIP_HOVER_MS = 900;
 
@@ -22,6 +23,10 @@ type ScaleAndDegreePickerProps = {
   onTransposeKey?: (dir: 1 | -1) => void;
   /** Set tonic so this interval’s pitch becomes the new root (same mode, new key). */
   onPickKeyFromInterval?: (st: number) => void;
+  /** Called when the user clicks a chord-quality button; argument is the root semitone. */
+  onPlayChord?: (rootSt: number) => void;
+  /** Called on mouseenter (rootSt) / mouseleave (null) of a chord-quality button. */
+  onHoverChord?: (rootSt: number | null) => void;
   parseError?: string | null;
   tonicPitchClass?: number;
 };
@@ -172,7 +177,7 @@ function HoverColumnTip({
   );
 }
 
-/** Two grid rows sharing column tracks: pitches + key; degrees + parallel (violet) + mode (gray). */
+/** Three grid rows sharing column tracks: pitches + key; degrees + rotation; chord qualities. */
 export default function ScaleAndDegreePicker({
   chromaticSlots = CHROMATIC_DEGREE_SLOTS,
   activeSteps,
@@ -182,6 +187,8 @@ export default function ScaleAndDegreePicker({
   onRotateModeKeepPitches,
   onTransposeKey,
   onPickKeyFromInterval,
+  onPlayChord,
+  onHoverChord,
   parseError,
   tonicPitchClass = 0,
 }: ScaleAndDegreePickerProps) {
@@ -189,6 +196,9 @@ export default function ScaleAndDegreePicker({
   const canRotateMode = modeRotateCount >= 1 && onRotateMode;
   const canRotateKeepPitches = modeRotateCount >= 1 && onRotateModeKeepPitches;
   const canTransposeKey = Boolean(onTransposeKey);
+
+  const chordQualities = useMemo(() => computeChordQualities(activeSteps), [activeSteps]);
+  const hasChordQualities = chordQualities.size > 0;
 
   const columns = chromaticSlots.map(({ st, label, hint }: ChromaticDegreeSlot) => {
     const inScale = activeSteps.has(st);
@@ -305,8 +315,8 @@ export default function ScaleAndDegreePicker({
       disabled={!canRotateKeepPitches}
       aria-label={
         dir < 0
-          ? 'Rotate mode keeping the same pitches (previous chord-scale root)'
-          : 'Rotate mode keeping the same pitches (next chord-scale root)'
+          ? 'Rotate parallel mode — same pitches (previous nominal root)'
+          : 'Rotate parallel mode — same pitches (next nominal root)'
       }
       title={
         dir < 0
@@ -412,6 +422,55 @@ export default function ScaleAndDegreePicker({
           <div className="flex items-end justify-center self-end pb-px">
             {parallelModeNavBtn(1, 'right')}
           </div>
+
+          {/* Row 3 — chord quality (only rendered when any degree forms a triad) */}
+          {hasChordQualities && (
+            <>
+              <div aria-hidden className="min-h-px min-w-[1.75rem]" />
+              <div aria-hidden className="min-h-px min-w-[1.75rem]" />
+              {columns.map((c) => {
+                const quality = chordQualities.get(c.st);
+                const inScale = activeSteps.has(c.st);
+                if (!quality || !inScale) {
+                  return (
+                    <div
+                      key={`${c.st}-chord`}
+                      aria-hidden
+                      className="min-h-[1.25rem]"
+                    />
+                  );
+                }
+                return (
+                  <div
+                    key={`${c.st}-chord`}
+                    className="flex min-w-0 justify-center"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => onPlayChord?.(c.st)}
+                      onMouseEnter={() => onHoverChord?.(c.st)}
+                      onMouseLeave={() => onHoverChord?.(null)}
+                      aria-label={`Play ${quality.romanNumeral} chord arpeggio`}
+                      title={`${quality.romanNumeral} — click to arpeggiate`}
+                      className={`
+                        flex h-4 w-full min-w-0 items-center justify-center rounded px-0.5
+                        text-center font-mono text-[10px] leading-none tabular-nums
+                        transition-colors focus:outline-none
+                        focus-visible:ring-2 focus-visible:ring-amber-600/45 focus-visible:ring-offset-2
+                        dark:focus-visible:ring-amber-400/40 dark:focus-visible:ring-offset-gray-950
+                        ${c.noteRowClass}
+                        ${onPlayChord ? 'cursor-pointer hover:bg-amber-500/15 dark:hover:bg-amber-400/10' : 'cursor-default'}
+                      `}
+                    >
+                      {quality.romanNumeral}
+                    </button>
+                  </div>
+                );
+              })}
+              <div aria-hidden className="min-h-px min-w-[1.75rem]" />
+              <div aria-hidden className="min-h-px min-w-[1.75rem]" />
+            </>
+          )}
         </div>
       </div>
 
