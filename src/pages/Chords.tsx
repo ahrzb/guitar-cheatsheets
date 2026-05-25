@@ -101,6 +101,7 @@ export default function Chords() {
   const [tonicPitchClass, setTonicPitchClass] = useState(9); // A
   const [selectedQuality, setSelectedQuality] = useState<ChordQuality | null>(null);
   const [stringCountFilter, setStringCountFilter] = useState<number | null>(3);
+  const [labelView, setLabelView] = useState<'intervals' | 'notes'>('intervals');
   const [hoveredVoicing, setHoveredVoicing] = useState<PlacedVoicing | null>(null);
 
   const { ready: guitarReady } = useGuitarAudio();
@@ -167,7 +168,24 @@ export default function Chords() {
               {chordLabel} voicings
             </span>
           )}
-          <div className="ml-auto flex gap-1">
+          <div className="ml-auto flex items-center gap-3">
+            <div className="flex gap-1">
+              {(['intervals', 'notes'] as const).map(v => (
+                <button
+                  key={v}
+                  type="button"
+                  onClick={() => setLabelView(v)}
+                  className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                    labelView === v
+                      ? 'bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900'
+                      : 'bg-stone-100 text-stone-600 hover:bg-stone-200 dark:bg-gray-800 dark:text-stone-400 dark:hover:bg-gray-700'
+                  }`}
+                >
+                  {v === 'intervals' ? 'Intervals' : 'Notes'}
+                </button>
+              ))}
+            </div>
+            <div className="flex gap-1">
             {STRING_FILTERS.map(({ label, value }) => (
               <button
                 key={label}
@@ -182,6 +200,7 @@ export default function Chords() {
                 {label}
               </button>
             ))}
+            </div>
           </div>
         </div>
       )}
@@ -202,7 +221,7 @@ export default function Chords() {
               numFrets={23}
               openStringMidis={VOICING_OPEN_MIDIS}
               colorMode="scale"
-              labelMode="scale"
+              labelMode={labelView === 'intervals' ? 'scale' : 'pitch'}
               showPlayButton={false}
               onCellHover={onCellHover}
               onCellClick={guitarReady ? onCellClick : undefined}
