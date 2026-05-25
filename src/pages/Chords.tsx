@@ -7,7 +7,6 @@ import {
   VOICING_STRING_NAMES,
   SIX_STRING_HCV_TUNES,
   VOICING_OPEN_MIDIS,
-  type PlacedVoicing,
 } from '../utils/voicingEnumerator';
 
 // ─── Chord quality catalog ────────────────────────────────────────────────────
@@ -101,7 +100,7 @@ export default function Chords() {
   const [selectedQuality, setSelectedQuality] = useState<ChordQuality | null>(null);
   const [stringCountFilter, setStringCountFilter] = useState<number | null>(3);
   const [labelView, setLabelView] = useState<'intervals' | 'notes'>('intervals');
-  const [hoveredVoicing, setHoveredVoicing] = useState<PlacedVoicing | null>(null);
+  const [hoveredIds, setHoveredIds] = useState<ReadonlySet<number>>(new Set());
 
   const { ready: guitarReady } = useGuitarAudio();
   const fretboardRef = useRef<FretboardHandle>(null);
@@ -132,31 +131,38 @@ export default function Chords() {
     return set;
   }, [filteredVoicings]);
 
-  const cellToVoicing = useMemo(() => {
-    const map = new Map<string, PlacedVoicing>();
+  const cellToIds = useMemo(() => {
+    const map = new Map<string, Set<number>>();
     for (const v of filteredVoicings) {
       for (const note of v.notes) {
         const tune = VOICING_STRING_NAMES[note.stringIdx];
-        if (tune) map.set(`${tune}:${note.fret}`, v);
+        if (!tune) continue;
+        const key = `${tune}:${note.fret}`;
+        const set = map.get(key) ?? new Set<number>();
+        set.add(v.placementId);
+        map.set(key, set);
       }
     }
     return map;
   }, [filteredVoicings]);
 
-  // Only update on cells that belong to a voicing; keep last highlight over empty cells
   const onCellHover = useCallback((cell: { tune: string; fret: number } | null) => {
-    if (cell === null) { setHoveredVoicing(null); return; }
-    const voicing = cellToVoicing.get(`${cell.tune}:${cell.fret}`);
-    if (voicing !== undefined) setHoveredVoicing(voicing);
-  }, [cellToVoicing]);
+    if (cell === null) { setHoveredIds(new Set()); return; }
+    const ids = cellToIds.get(`${cell.tune}:${cell.fret}`);
+    if (ids && ids.size > 0) setHoveredIds(ids);
+  }, [cellToIds]);
 
   const onCellClick = useCallback((tune: string, fret: number) => {
-    const voicing = cellToVoicing.get(`${tune}:${fret}`);
-    if (!voicing || !fretboardRef.current) return;
+    const ids = cellToIds.get(`${tune}:${fret}`);
+    if (!ids || !fretboardRef.current) return;
+    // Play the smallest-span voicing at this position
+    const candidates = filteredVoicings.filter(v => ids.has(v.placementId));
+    const best = candidates.reduce((a, b) => a.span <= b.span ? a : b);
+    if (!best) return;
     fretboardRef.current.playFrets(
-      voicing.notes.map(n => ({ tune: VOICING_STRING_NAMES[n.stringIdx]!, fret: n.fret })),
+      best.notes.map(n => ({ tune: VOICING_STRING_NAMES[n.stringIdx]!, fret: n.fret })),
     );
-  }, [cellToVoicing]);
+  }, [cellToIds, filteredVoicings]);
 
   const chordLabel = useMemo(() => {
     if (!selectedQuality) return null;
@@ -250,7 +256,7 @@ export default function Chords() {
                           <FretboardNote
                             key={`${v.placementId}:${n.fret}`}
                             fret={n.fret}
-                            highlight={hoveredVoicing?.placementId === v.placementId}
+                            highlight={hoveredIds.has(v.placementId)}
                           />
                         ))
                     )}
