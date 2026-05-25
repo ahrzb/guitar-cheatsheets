@@ -257,6 +257,7 @@ export default function Chords() {
               colorMode="interval"
               labelMode={labelView === 'intervals' ? 'interval' : 'pitch'}
               showPlayButton={false}
+              showGhostPreview={false}
               onCellHover={onCellHover}
               onCellClick={guitarReady ? onCellClick : undefined}
               highlightedOpenTunes={highlightedOpenTunes}

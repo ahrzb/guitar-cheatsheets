@@ -96,6 +96,8 @@ type FretboardProps = {
   highlightDegrees?: string[];
   /** Open-string tunes that should show the highlight ring on their header cell. */
   highlightedOpenTunes?: ReadonlySet<string>;
+  /** When false, suppresses the translucent ghost-dot preview on empty cells. Defaults to true. */
+  showGhostPreview?: boolean;
   /** Called when the pointer enters a fret cell. Pass null on mouse-leave. */
   onCellHover?: (cell: { tune: string; fret: number } | null) => void;
   /** Called when a fret cell is clicked. */
@@ -149,6 +151,7 @@ export const Fretboard = forwardRef<FretboardHandle, FretboardProps>(function Fr
   showWarps       = false,
   highlightDegrees,
   highlightedOpenTunes,
+  showGhostPreview    = true,
   onCellHover,
   onCellClick,
   fluid           = false,
@@ -337,7 +340,7 @@ export const Fretboard = forwardRef<FretboardHandle, FretboardProps>(function Fr
                         onClick={() => onCellClick?.(row.tune, fret)}
                       >
                         <div className="pointer-events-none absolute inset-x-0 top-1/2 z-0 h-[2px] -translate-y-1/2 bg-gray-400 dark:bg-gray-600" aria-hidden />
-                        {!dot && hoveredCell?.tune === row.tune && hoveredCell?.fret === fret && (() => {
+                        {showGhostPreview && !dot && hoveredCell?.tune === row.tune && hoveredCell?.fret === fret && (() => {
                           const openMidi = midiMap[row.tune];
                           if (openMidi === undefined) return null;
                           const ghostMidi   = openMidi + fret;
