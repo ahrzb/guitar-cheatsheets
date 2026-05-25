@@ -1,7 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useGuitarAudio } from '../audio/useGuitarAudio';
 import { Fretboard, Note as FretboardNote, String as FretboardString, type FretboardHandle } from '../components/Fretboard';
-import { degreeLabelForSemitone } from '../utils/chromaticDegreeLabels';
 import { PITCH_CLASS_NAMES } from '../utils/noteLabel';
 import {
   getAllPlacedVoicings,
@@ -220,8 +219,9 @@ export default function Chords() {
               lowestFret={0}
               numFrets={23}
               openStringMidis={VOICING_OPEN_MIDIS}
-              colorMode="scale"
-              labelMode={labelView === 'intervals' ? 'scale' : 'pitch'}
+              tonic={PITCH_CLASS_NAMES[tonicPitchClass]}
+              colorMode="interval"
+              labelMode={labelView === 'intervals' ? 'interval' : 'pitch'}
               showPlayButton={false}
               onCellHover={onCellHover}
               onCellClick={guitarReady ? onCellClick : undefined}
@@ -237,7 +237,6 @@ export default function Chords() {
                           <FretboardNote
                             key={`${v.placementId}:${n.fret}`}
                             fret={n.fret}
-                            scaleDegree={degreeLabelForSemitone(n.interval)}
                             highlight={hoveredVoicing?.placementId === v.placementId}
                           />
                         ))
