@@ -131,6 +131,21 @@ export default function Chords() {
     return set;
   }, [filteredVoicings]);
 
+  const highlightedOpenTunes = useMemo(() => {
+    const set = new Set<string>();
+    if (hoveredIds.size === 0) return set;
+    for (const v of filteredVoicings) {
+      if (!hoveredIds.has(v.placementId)) continue;
+      for (const note of v.notes) {
+        if (note.fret === 0) {
+          const tune = VOICING_STRING_NAMES[note.stringIdx];
+          if (tune) set.add(tune);
+        }
+      }
+    }
+    return set;
+  }, [hoveredIds, filteredVoicings]);
+
   const cellToIds = useMemo(() => {
     const map = new Map<string, Set<number>>();
     for (const v of filteredVoicings) {
@@ -244,6 +259,7 @@ export default function Chords() {
               showPlayButton={false}
               onCellHover={onCellHover}
               onCellClick={guitarReady ? onCellClick : undefined}
+              highlightedOpenTunes={highlightedOpenTunes}
             >
               {SIX_STRING_HCV_TUNES.map(tune => {
                 const stringIdx = VOICING_STRING_NAMES.indexOf(tune as typeof VOICING_STRING_NAMES[number]);

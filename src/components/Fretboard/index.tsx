@@ -94,6 +94,8 @@ type FretboardProps = {
    * E.g. ['1', '3', '5'] lights up all root/third/fifth dots.
    */
   highlightDegrees?: string[];
+  /** Open-string tunes that should show the highlight ring on their header cell. */
+  highlightedOpenTunes?: ReadonlySet<string>;
   /** Called when the pointer enters a fret cell. Pass null on mouse-leave. */
   onCellHover?: (cell: { tune: string; fret: number } | null) => void;
   /** Called when a fret cell is clicked. */
@@ -146,6 +148,7 @@ export const Fretboard = forwardRef<FretboardHandle, FretboardProps>(function Fr
   openStringMidis,
   showWarps       = false,
   highlightDegrees,
+  highlightedOpenTunes,
   onCellHover,
   onCellClick,
   fluid           = false,
@@ -309,7 +312,7 @@ export const Fretboard = forwardRef<FretboardHandle, FretboardProps>(function Fr
                 >
                   <th
                     scope="row"
-                    className={`relative box-border overflow-visible border-r border-gray-400 px-0 py-0 font-mono text-[11px] leading-tight dark:border-gray-600`}
+                    className={`relative box-border overflow-visible border-r border-gray-400 px-0 py-0 font-mono text-[11px] leading-tight dark:border-gray-600 ${row.isOpen && highlightedOpenTunes?.has(row.tune) ? 'ring-2 ring-inset ring-white' : ''}`}
                     style={isColored ? { backgroundColor: openFill } : undefined}
                   >
                     <span className={`flex h-12 flex-col items-center justify-center gap-0.5 ${isColored ? 'text-white' : 'text-gray-500 dark:text-gray-400'}`}>
