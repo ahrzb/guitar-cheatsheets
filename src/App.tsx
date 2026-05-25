@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { NavLink, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import Chords from './pages/Chords';
 import EarTraining from './pages/EarTraining';
 import HotkeysHelp from './pages/HotkeysHelp';
 import Scales from './pages/Scales';
@@ -12,7 +13,7 @@ import { EarTrainingNavIcon, HelpNavIcon, ScalesNavIcon, TriadsNavIcon } from '.
 
 const navItems = [
   { to: '/scales', label: 'Scales', Icon: ScalesNavIcon },
-  { to: '/triads', label: 'Triads', Icon: TriadsNavIcon },
+  { to: '/chords', label: 'Chords', Icon: TriadsNavIcon },
   { to: '/ear', label: 'Ear', Icon: EarTrainingNavIcon },
 ] as const;
 
@@ -199,6 +200,7 @@ export default function App() {
         <Routes>
           <Route path="/" element={<Navigate to="/scales" replace />} />
           <Route path="/scales" element={<Scales />} />
+          <Route path="/chords" element={<Chords />} />
           <Route path="/triads" element={<Triads />} />
           <Route path="/ear" element={<EarTraining />} />
           <Route path="/help/hotkeys" element={<HotkeysHelp />} />

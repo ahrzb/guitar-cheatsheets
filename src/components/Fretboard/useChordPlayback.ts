@@ -19,6 +19,7 @@ export type UseChordPlaybackResult = {
   canPlay:           boolean;
   handlePlay:        () => void;
   handlePlayChord:   (scaleDegrees: string[]) => void;
+  handlePlayFrets:   (fretsToPlay: Array<{ tune: string; fret: number }>) => void;
   playingDotKeys:    ReadonlySet<string>;
 };
 
@@ -185,6 +186,63 @@ export function useChordPlayback({
     });
   }, []);
 
+  /**
+   * Arpeggiate specific (tune, fret) positions on the fretboard.
+   * Used by the Chords page to play a specific voicing cluster.
+   */
+  const handlePlayFrets = useCallback((fretsToPlay: Array<{ tune: string; fret: number }>) => {
+    const { rows: currentRows, midiMap: currentMidiMap } = playStateRef.current;
+    const targetKeys = new Set(fretsToPlay.map(f => `${f.tune}:${f.fret}`));
+
+    const all: Array<{ midi: number; dotKey: string; pc: number }> = [];
+    currentRows.forEach((row) => {
+      const openMidi = currentMidiMap[row.tune];
+      if (openMidi === undefined) return;
+      row.dots.forEach((dot) => {
+        if (!dot.secondary && targetKeys.has(dot.dotKey)) {
+          const midi = openMidi + dot.fret;
+          if (midi < ELECTRIC_GUITAR_LOW_MIDI || midi > ELECTRIC_GUITAR_HIGH_MIDI) return;
+          all.push({ midi, dotKey: dot.dotKey, pc: ((midi % 12) + 12) % 12 });
+        }
+      });
+    });
+
+    if (all.length === 0) return;
+    all.sort((a, b) => a.midi - b.midi);
+
+    const seenPc = new Set<number>();
+    const unique = all.filter(({ pc }) => {
+      if (seenPc.has(pc)) return false;
+      seenPc.add(pc);
+      return true;
+    });
+
+    const seq: PlaySeq = unique.map(({ midi }) => ({ midi, beats: PLAY_NOTE_BEATS }));
+    if (!canPlayGuitarPhrase(seq)) return;
+
+    cancelPlayRef.current?.();
+    cancelPlayRef.current = null;
+    const gen = ++playGenRef.current;
+    setPlayingDotKeys(new Set());
+
+    cancelPlayRef.current = playGuitarPhrase({
+      bpm: PLAY_BPM,
+      sequence: seq,
+      gapBeats: PLAY_GAP_BEATS,
+      highlight: {
+        onAttack: ({ soundIndex }) => {
+          if (playGenRef.current !== gen) return;
+          const { pc } = unique[soundIndex]!;
+          setPlayingDotKeys(new Set(all.filter(n => n.pc === pc).map(n => n.dotKey)));
+        },
+        onRelease: () => {
+          if (playGenRef.current !== gen) return;
+          setPlayingDotKeys(new Set());
+        },
+      },
+    });
+  }, []);
+
   useEffect(() => {
     return () => {
       playGenRef.current += 1;
@@ -193,5 +251,5 @@ export function useChordPlayback({
     };
   }, []);
 
-  return { canPlay, handlePlay, handlePlayChord, playingDotKeys };
+  return { canPlay, handlePlay, handlePlayChord, handlePlayFrets, playingDotKeys };
 }

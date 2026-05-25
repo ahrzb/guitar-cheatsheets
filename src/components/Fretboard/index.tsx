@@ -94,6 +94,10 @@ type FretboardProps = {
    * E.g. ['1', '3', '5'] lights up all root/third/fifth dots.
    */
   highlightDegrees?: string[];
+  /** Called when the pointer enters a fret cell. Pass null on mouse-leave. */
+  onCellHover?: (cell: { tune: string; fret: number } | null) => void;
+  /** Called when a fret cell is clicked. */
+  onCellClick?: (tune: string, fret: number) => void;
   /**
    * When true, the diagram stretches to fill its container width (with overflow-x-auto
    * for very narrow screens). When false (default), the diagram is exactly as wide as
@@ -125,6 +129,8 @@ export type FretboardHandle = {
   canPlay:    boolean;
   /** Arpeggiate the chord defined by the given scale degree labels (e.g. ['1','3','5']). */
   playChord:  (scaleDegrees: string[]) => void;
+  /** Arpeggiate specific (tune, fret) positions — used by the Chords page. */
+  playFrets:  (fretsToPlay: Array<{ tune: string; fret: number }>) => void;
 };
 
 export const Fretboard = forwardRef<FretboardHandle, FretboardProps>(function Fretboard({
@@ -140,6 +146,8 @@ export const Fretboard = forwardRef<FretboardHandle, FretboardProps>(function Fr
   openStringMidis,
   showWarps       = false,
   highlightDegrees,
+  onCellHover,
+  onCellClick,
   fluid           = false,
   maxWidth,
   lowestFret,
@@ -157,7 +165,7 @@ export const Fretboard = forwardRef<FretboardHandle, FretboardProps>(function Fr
   const labelMode = labelModeProp ?? defaultMode;
   const colorMode = colorModeProp ?? defaultColorMode;
 
-  const { canPlay, handlePlay, handlePlayChord, playingDotKeys } = useChordPlayback({ play, rows, midiMap, guitarReady });
+  const { canPlay, handlePlay, handlePlayChord, handlePlayFrets, playingDotKeys } = useChordPlayback({ play, rows, midiMap, guitarReady });
 
   // Pre-build a Set so the per-dot isLit check is O(1).
   const highlightDegreeSet = useMemo(
@@ -165,7 +173,7 @@ export const Fretboard = forwardRef<FretboardHandle, FretboardProps>(function Fr
     [highlightDegrees],
   );
 
-  useImperativeHandle(ref, () => ({ play: handlePlay, canPlay, playChord: handlePlayChord }), [handlePlay, canPlay, handlePlayChord]);
+  useImperativeHandle(ref, () => ({ play: handlePlay, canPlay, playChord: handlePlayChord, playFrets: handlePlayFrets }), [handlePlay, canPlay, handlePlayChord, handlePlayFrets]);
 
   const [hoveredCell, setHoveredCell] = useState<{ tune: string; fret: number } | null>(null);
 
@@ -260,7 +268,7 @@ export const Fretboard = forwardRef<FretboardHandle, FretboardProps>(function Fr
     <div
       className={`${fluid ? 'w-full' : 'w-fit'} min-w-0 overflow-x-auto rounded border border-gray-400 bg-amber-50 dark:border-gray-600 dark:bg-gray-900/80`}
       style={fluid && maxWidth != null ? { maxWidth: `${maxWidth}px` } : undefined}
-      onMouseLeave={() => setHoveredCell(null)}
+      onMouseLeave={() => { setHoveredCell(null); onCellHover?.(null); }}
     >
         <table
           className="table-fixed border-collapse text-xs text-stone-700 dark:text-stone-300"
@@ -322,7 +330,8 @@ export const Fretboard = forwardRef<FretboardHandle, FretboardProps>(function Fr
                       <td
                         key={fret}
                         className={`relative box-border h-12 border-r border-gray-300 px-0 dark:border-gray-700 ${isLast ? 'border-r-0' : ''}${warpBorder}`}
-                        onMouseEnter={() => setHoveredCell({ tune: row.tune, fret })}
+                        onMouseEnter={() => { setHoveredCell({ tune: row.tune, fret }); onCellHover?.({ tune: row.tune, fret }); }}
+                        onClick={() => onCellClick?.(row.tune, fret)}
                       >
                         <div className="pointer-events-none absolute inset-x-0 top-1/2 z-0 h-[2px] -translate-y-1/2 bg-gray-400 dark:bg-gray-600" aria-hidden />
                         {!dot && hoveredCell?.tune === row.tune && hoveredCell?.fret === fret && (() => {
