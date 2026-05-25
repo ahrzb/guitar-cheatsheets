@@ -119,6 +119,19 @@ export default function Chords() {
     [allPlacedVoicings, stringCountFilter],
   );
 
+  const openStringTunes = useMemo(() => {
+    const set = new Set<string>();
+    for (const v of filteredVoicings) {
+      for (const note of v.notes) {
+        if (note.fret === 0) {
+          const tune = VOICING_STRING_NAMES[note.stringIdx];
+          if (tune) set.add(tune);
+        }
+      }
+    }
+    return set;
+  }, [filteredVoicings]);
+
   const cellToVoicing = useMemo(() => {
     const map = new Map<string, PlacedVoicing>();
     for (const v of filteredVoicings) {
@@ -229,10 +242,10 @@ export default function Chords() {
               {SIX_STRING_HCV_TUNES.map(tune => {
                 const stringIdx = VOICING_STRING_NAMES.indexOf(tune as typeof VOICING_STRING_NAMES[number]);
                 return (
-                  <FretboardString key={tune} tune={tune}>
+                  <FretboardString key={tune} tune={tune} open={openStringTunes.has(tune)}>
                     {filteredVoicings.flatMap(v =>
                       v.notes
-                        .filter(n => n.stringIdx === stringIdx)
+                        .filter(n => n.stringIdx === stringIdx && n.fret > 0)
                         .map(n => (
                           <FretboardNote
                             key={`${v.placementId}:${n.fret}`}
