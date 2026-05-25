@@ -211,12 +211,6 @@ export function buildChordRows({
       chordDeg: chordData && tonicPc !== null ? degreeFromPc(notePc, tonicPc, chordData) : null,
     });
 
-    if (open) {
-      const { scaleDeg, chordDeg } = bothDegrees(openPc);
-      rows.push({ tune, isOpen: true, notePc: openPc, midi: midiMap[tune] ?? null, scaleDeg, chordDeg, noteName: PITCH_CLASS_NAMES[openPc] ?? tune, dots: [] });
-      return;
-    }
-
     const dots: DotData[] = [];
     Children.forEach(sc, (nc) => {
       if (!isValidElement(nc) || !isNote(nc.type)) return;
@@ -265,6 +259,12 @@ export function buildChordRows({
         playSeq:   p.playSeq   ?? null,
       });
     });
+
+    if (open) {
+      const { scaleDeg, chordDeg } = bothDegrees(openPc);
+      rows.push({ tune, isOpen: true, notePc: openPc, midi: midiMap[tune] ?? null, scaleDeg, chordDeg, noteName: PITCH_CLASS_NAMES[openPc] ?? tune, dots });
+      return;
+    }
 
     const primary = dots[0] ?? null;
     rows.push({
