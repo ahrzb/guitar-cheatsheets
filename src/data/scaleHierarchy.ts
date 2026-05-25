@@ -54,6 +54,33 @@ export const SCALE_HIERARCHY: HierarchyFamily[] = [
           },
         ],
       },
+      {
+        id: 'pentatonic_modes',
+        label: 'Pentatonic modes 3–5',
+        scales: [
+          {
+            id: 'suspended_pent',
+            label: 'Suspended pentatonic',
+            steps: [0, 2, 5, 7, 10],
+            defaultContext: [4],
+            aliases: ['egyptian', 'egyptian pentatonic', 'suspended pent', 'mode 3 pentatonic'],
+          },
+          {
+            id: 'blues_minor_pent',
+            label: 'Blues minor pentatonic',
+            steps: [0, 3, 5, 8, 10],
+            defaultContext: [7],
+            aliases: ['man gong', 'dominant pentatonic', 'mode 4 pentatonic'],
+          },
+          {
+            id: 'ritusen_pent',
+            label: 'Ritusen',
+            steps: [0, 2, 5, 7, 9],
+            defaultContext: [4],
+            aliases: ['yo scale', 'mixolydian pentatonic', 'ritusen pentatonic', 'mode 5 pentatonic'],
+          },
+        ],
+      },
     ],
   },
   {
@@ -285,6 +312,36 @@ export const SCALE_HIERARCHY: HierarchyFamily[] = [
     ],
   },
   {
+    id: 'bebop',
+    label: 'Bebop',
+    branches: [
+      {
+        id: 'bebop_scales',
+        label: 'Bebop scales',
+        scales: [
+          {
+            id: 'bebop_dominant',
+            label: 'Bebop dominant',
+            steps: [0, 2, 4, 5, 7, 9, 10, 11],
+            aliases: ['bebop scale', 'bebop mixolydian', 'dominant bebop'],
+          },
+          {
+            id: 'bebop_major',
+            label: 'Bebop major',
+            steps: [0, 2, 4, 5, 7, 8, 9, 11],
+            aliases: ['bebop ionian', 'major bebop'],
+          },
+          {
+            id: 'bebop_minor',
+            label: 'Bebop minor',
+            steps: [0, 2, 3, 4, 5, 7, 9, 10],
+            aliases: ['bebop dorian', 'minor bebop'],
+          },
+        ],
+      },
+    ],
+  },
+  {
     id: 'chromatic',
     label: 'Chromatic',
     branches: [
@@ -416,6 +473,13 @@ export function getFlatScaleOptions(): FlatScaleOption[] {
   }
 
   take(encodePickerKey('pentatonic', 'major', 'major_pent'), 'Modes of pentatonic minor');
+  for (const sc of findBranch('pentatonic', 'pentatonic_modes').scales) {
+    take(encodePickerKey('pentatonic', 'pentatonic_modes', sc.id), 'Modes of pentatonic minor');
+  }
+
+  for (const sc of findBranch('bebop', 'bebop_scales').scales) {
+    take(encodePickerKey('bebop', 'bebop_scales', sc.id), 'Bebop');
+  }
 
   for (const row of byValue.values()) {
     if (used.has(row.value)) continue;
