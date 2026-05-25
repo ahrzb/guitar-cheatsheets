@@ -28,6 +28,7 @@ type PatternFretboardProps = {
   tonicPitchClass: number;
   labelKind:       'degrees' | 'notes';
   showWarps?:      boolean;
+  fluid?:          boolean;
 };
 
 /**
@@ -47,6 +48,7 @@ function PatternFretboard({
   tonicPitchClass,
   labelKind,
   showWarps = false,
+  fluid = false,
 }: PatternFretboardProps) {
   const strings = pattern.strings;
   const row0 = strings[0]; // upper (higher-pitched)
@@ -128,6 +130,7 @@ function PatternFretboard({
       play="custom"
       showPlayButton
       showWarps={showWarps}
+      fluid={fluid}
     >
       {/* Upper string = row0 (higher pitch) = top row */}
       <FretboardString tune="1">
@@ -175,6 +178,18 @@ type TwoStringPatternFretboardProps = {
   sectionHeadingId?: string;
   /** When false, omit the pattern name row labels (narrower grid). */
   showTitles?:       boolean;
+  /** When true, each pattern box stretches to fill its grid cell. Defaults to false. */
+  fluid?:            boolean;
+  /**
+   * Maximum width in pixels for each pattern column on desktop (md+).
+   * Creates three responsive zones on the two-column grid:
+   *   • below natural content width  → individual diagrams scroll
+   *   • between natural and maxWidth → columns stretch to fill container
+   *   • above 2×maxWidth + gap       → grid stops growing
+   * Has no effect on mobile (stacked) layout, where diagrams always fill available width.
+   * Has no effect when `fluid` is false.
+   */
+  maxWidth?:         number;
 };
 
 /**
@@ -193,10 +208,21 @@ export default function TwoStringPatternFretboard({
   sectionHeading   = null,
   sectionHeadingId = 'two-string-patterns-heading',
   showTitles       = true,
+  fluid            = false,
+  maxWidth,
 }: TwoStringPatternFretboardProps) {
   const gridCols = showTitles
     ? '[grid-template-columns:auto_minmax(0,1fr)_minmax(0,1fr)]'
     : '[grid-template-columns:minmax(0,1fr)_minmax(0,1fr)]';
+
+  // Desktop grid max-width: 2 columns × maxWidth + inter-column gap(s).
+  // gap-x-8 (md+) = 32 px. With titles there are 2 gaps; without, 1 gap.
+  // The title column width is estimated at ~80 px (auto/fit-content).
+  const desktopMaxWidth = fluid && maxWidth != null
+    ? showTitles
+      ? 80 + 2 * maxWidth + 64   // title(≈80) + 2 cols + 2 gaps(64)
+      : 2 * maxWidth + 32         // 2 cols + 1 gap(32)
+    : undefined;
 
   const warpedPairs = patterns.map((pattern) => ({
     pattern,
@@ -237,6 +263,7 @@ export default function TwoStringPatternFretboard({
                 maxFret={maxFret}
                 tonicPitchClass={tonicPitchClass}
                 labelKind={labelKind}
+                fluid={fluid}
               />
             </div>
             <div className="min-w-0">
@@ -251,14 +278,19 @@ export default function TwoStringPatternFretboard({
                 tonicPitchClass={tonicPitchClass}
                 labelKind={labelKind}
                 showWarps
+                fluid={fluid}
               />
             </div>
           </div>
         ))}
       </div>
 
-      {/* md+: two-column grid */}
-      <div className="hidden w-full min-w-0 overflow-x-auto pb-2 [-webkit-overflow-scrolling:touch] md:block">
+      {/* md+: two-column grid.
+          maxWidth caps the wrapper so columns stop growing beyond one pattern-width each. */}
+      <div
+        className="hidden w-full min-w-0 overflow-x-auto pb-2 [-webkit-overflow-scrolling:touch] md:mx-auto md:block"
+        style={desktopMaxWidth != null ? { maxWidth: `${desktopMaxWidth}px` } : undefined}
+      >
         <div className={`grid w-full max-w-full items-start gap-x-4 gap-y-6 md:gap-x-8 ${gridCols}`}>
           {showTitles && <div />}
           <div className="min-w-0 text-sm font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
@@ -283,6 +315,7 @@ export default function TwoStringPatternFretboard({
                   maxFret={maxFret}
                   tonicPitchClass={tonicPitchClass}
                   labelKind={labelKind}
+                  fluid={fluid}
                 />
               </div>
               <div className="min-w-0 w-full">
@@ -294,6 +327,7 @@ export default function TwoStringPatternFretboard({
                   tonicPitchClass={tonicPitchClass}
                   labelKind={labelKind}
                   showWarps
+                  fluid={fluid}
                 />
               </div>
             </Fragment>

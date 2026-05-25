@@ -232,21 +232,14 @@ export default function Scales() {
 
   /** Modal rotation + tonic shift so the same pitch classes stay highlighted; root spelling changes. */
   const onRotateModeKeepPitches = useCallback((dir: 1 | -1) => {
-    let tonicDelta: number | null = null;
-    setDegreeSets((d) => {
-      const r = rotateScaleMode(d.active, dir);
-      if (!r) return d;
-      tonicDelta = r.tonicDelta;
-      return {
-        active: r.steps,
-        context: rotateIntervalSetWithActive(d.active, d.context, dir),
-      };
-    });
-    if (tonicDelta !== null) {
-      const d = tonicDelta;
-      setTonicPitchClass((t) => (t + d + 144) % 12);
-    }
-  }, []);
+    const r = rotateScaleMode(degreeSets.active, dir);
+    if (!r) return;
+    setDegreeSets((d) => ({
+      active: r.steps,
+      context: rotateIntervalSetWithActive(d.active, d.context, dir),
+    }));
+    setTonicPitchClass((t) => (t + r.tonicDelta + 144) % 12);
+  }, [degreeSets.active]);
 
   const onTransposeKey = useCallback((dir: 1 | -1) => {
     setTonicPitchClass((t) => (t + dir + 1200) % 12);
@@ -383,6 +376,7 @@ export default function Scales() {
           aria-label="Scale degrees on 7-string fretboard"
         >
           <Fretboard ref={fretboardRef}
+            fluid
             frets="absolute"
             lowestFret={0}
             numFrets={25}
@@ -440,6 +434,8 @@ export default function Scales() {
           className="min-w-0 max-w-full"
           aria-labelledby="scales-two-string-patterns-heading"
         >
+          {/* Centering wrapper — matches the desktop grid's max-width (2 × 480 + 32 gap). */}
+          <div className="w-full md:mx-auto" style={{ maxWidth: '992px' }}>
           <div className="mb-3 flex min-w-0 max-w-full flex-wrap items-center justify-between gap-3">
             <h2
               id="scales-two-string-patterns-heading"
@@ -450,6 +446,8 @@ export default function Scales() {
             <TwoStringPatternSortToggle value={twoStringSort} onChange={setTwoStringSort} />
           </div>
           <TwoStringPatternFretboard
+            fluid
+            maxWidth={480}
             showTitles={false}
             patterns={twoStringSection.patterns}
             stringInterval={twoStringSection.stringInterval}
@@ -460,6 +458,7 @@ export default function Scales() {
             tonicPitchClass={tonicPitchClass}
             labelKind={labelKind}
           />
+          </div>
         </section>
       )}
     </div>

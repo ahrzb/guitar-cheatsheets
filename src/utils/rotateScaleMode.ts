@@ -23,7 +23,7 @@ export function rotateScaleMode(
 
   const s = sorted[n - 1]!;
   const steps = new Set(sorted.map((x) => (x - s + 12) % 12));
-  return { steps, tonicDelta: -sorted[1]! };
+  return { steps, tonicDelta: s };
 }
 
 /**

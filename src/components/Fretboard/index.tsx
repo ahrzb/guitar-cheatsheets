@@ -13,14 +13,14 @@
  *   chordDegree — chord degrees (available when chordQuality is set)
  */
 
-import { forwardRef, useImperativeHandle, type ReactNode } from 'react';
+import { forwardRef, useImperativeHandle, useState, type ReactNode } from 'react';
 import { PITCH_CLASS_HEX } from '../../utils/musicDegrees';
-import { midiToScientificNote } from '../../utils/noteLabel';
+import { midiToScientificNote, PITCH_CLASS_NAMES } from '../../utils/noteLabel';
 import type { ColorBy } from '../../types/colorMode';
 import { useGuitarAudio } from '../../audio/useGuitarAudio';
 
 import { SEMITONE_TO_INTERVAL } from './musicData';
-import { FALLBACK_FILL, INTERVAL_DEGREE, degreeToFill, type IntervalTable } from './helpers';
+import { FALLBACK_FILL, INTERVAL_DEGREE, degreeToFill, degreeFromPc, type IntervalTable } from './helpers';
 import { buildChordRows, type RowData, type DotData } from './buildChordRows';
 import { WarpHalfArrow } from './WarpHalfArrow';
 import { useChordPlayback } from './useChordPlayback';
@@ -89,6 +89,21 @@ type FretboardProps = {
   /** Show warp indicators between string pairs whose interval deviates from P4. Defaults to false. */
   showWarps?: boolean;
   /**
+   * When true, the diagram stretches to fill its container width (with overflow-x-auto
+   * for very narrow screens). When false (default), the diagram is exactly as wide as
+   * its content — suitable for inline or card contexts like Triads.
+   */
+  fluid?: boolean;
+  /**
+   * Maximum width in pixels for the diagram when `fluid` is true.
+   * Creates three responsive zones:
+   *   • below natural content width  → scrollable (overflow-x-auto)
+   *   • between natural and maxWidth → stretches to fill the container
+   *   • above maxWidth               → stays fixed at maxWidth
+   * Has no effect when `fluid` is false.
+   */
+  maxWidth?: number;
+  /**
    * First absolute neck fret to display. When omitted and `frets='relative'` with `fretRef`
    * set, the window is auto-centered: start = `fretRef − ⌊(numFrets−1)/2⌋`.
    * Falls back to 0 otherwise.
@@ -116,6 +131,8 @@ export const Fretboard = forwardRef<FretboardHandle, FretboardProps>(function Fr
   showPlayButton  = true,
   openStringMidis,
   showWarps       = false,
+  fluid           = false,
+  maxWidth,
   lowestFret,
   numFrets        = 5,
   children,
@@ -134,6 +151,8 @@ export const Fretboard = forwardRef<FretboardHandle, FretboardProps>(function Fr
   const { canPlay, handlePlay, playingDotKeys } = useChordPlayback({ play, rows, midiMap, guitarReady });
 
   useImperativeHandle(ref, () => ({ play: handlePlay, canPlay }), [handlePlay, canPlay]);
+
+  const [hoveredCell, setHoveredCell] = useState<{ tune: string; fret: number } | null>(null);
 
   // ── Interval labels (always computed; root = tonic if known, else bass) ───
 
@@ -223,12 +242,22 @@ export const Fretboard = forwardRef<FretboardHandle, FretboardProps>(function Fr
   // ── Render ────────────────────────────────────────────────────────────────
 
   return (
-    <div className="block w-fit max-w-full min-w-0 overflow-x-auto rounded border border-gray-400 bg-amber-50 dark:border-gray-600 dark:bg-gray-900/80">
-        <table className="table-fixed w-max border-collapse text-xs text-stone-700 dark:text-stone-300">
+    <div
+      className={`${fluid ? 'w-full' : 'w-fit'} min-w-0 overflow-x-auto rounded border border-gray-400 bg-amber-50 dark:border-gray-600 dark:bg-gray-900/80`}
+      style={fluid && maxWidth != null ? { maxWidth: `${maxWidth}px` } : undefined}
+      onMouseLeave={() => setHoveredCell(null)}
+    >
+        <table
+          className="table-fixed border-collapse text-xs text-stone-700 dark:text-stone-300"
+          style={fluid
+            ? { width: '100%', minWidth: `${LABEL_W + NUT_W + numFrets * FRET_W}px` }
+            : { width: `${LABEL_W + NUT_W + numFrets * FRET_W}px` }
+          }
+        >
           <colgroup>
             <col style={{ width: `${LABEL_W}px` }} />
             <col style={{ width: `${NUT_W}px`   }} />
-            {cols.map(f => <col key={f} style={{ width: `${FRET_W}px` }} />)}
+            {cols.map(f => <col key={f} style={fluid ? undefined : { width: `${FRET_W}px` }} />)}
           </colgroup>
 
           <tbody>
@@ -278,8 +307,35 @@ export const Fretboard = forwardRef<FretboardHandle, FretboardProps>(function Fr
                       <td
                         key={fret}
                         className={`relative box-border h-12 border-r border-gray-300 px-0 dark:border-gray-700 ${isLast ? 'border-r-0' : ''}${warpBorder}`}
+                        onMouseEnter={() => setHoveredCell({ tune: row.tune, fret })}
                       >
                         <div className="pointer-events-none absolute inset-x-0 top-1/2 z-0 h-[2px] -translate-y-1/2 bg-gray-400 dark:bg-gray-600" aria-hidden />
+                        {!dot && hoveredCell?.tune === row.tune && hoveredCell?.fret === fret && (() => {
+                          const openMidi = midiMap[row.tune];
+                          if (openMidi === undefined) return null;
+                          const ghostMidi   = openMidi + fret;
+                          const ghostPc     = ((ghostMidi % 12) + 12) % 12;
+                          const ghostScale  = scaleData  && tonicPc !== null ? degreeFromPc(ghostPc, tonicPc, scaleData)  : null;
+                          const ghostChord  = chordData  && tonicPc !== null ? degreeFromPc(ghostPc, tonicPc, chordData)  : null;
+                          const ghostDot: DotData = {
+                            fret, notePc: ghostPc, midi: ghostMidi,
+                            scaleDeg: ghostScale, chordDeg: ghostChord,
+                            noteName: PITCH_CLASS_NAMES[ghostPc] ?? '?',
+                            explicitLabel: null,
+                            dotKey: `${row.tune}:${fret}:preview`,
+                            secondary: false, highlight: false, playSeq: null,
+                          };
+                          return (
+                            <div className="pointer-events-none relative z-10 flex h-full items-center justify-center">
+                              <span
+                                className={`${DOT_CLS} opacity-40`}
+                                style={{ backgroundColor: getDotFill(ghostDot) }}
+                              >
+                                {getDotLabel(ghostDot)}
+                              </span>
+                            </div>
+                          );
+                        })()}
                         {dot && (() => {
                           const isLit = dot.highlight || playingDotKeys.has(dot.dotKey);
                           if (dot.secondary) {
