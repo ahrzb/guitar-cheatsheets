@@ -472,6 +472,10 @@ export function getFlatScaleOptions(): FlatScaleOption[] {
     take(encodePickerKey('diatonic', 'harmonic_minor_modes', sc.id), 'Modes of harmonic minor');
   }
 
+  // All five modes together — minor_pent appears here even though it was
+  // already placed in 'Common scales'; the combobox key uses index, not value,
+  // so the duplicate entry is safe.
+  take(encodePickerKey('pentatonic', 'minor', 'minor_pent'), 'Modes of pentatonic minor');
   take(encodePickerKey('pentatonic', 'major', 'major_pent'), 'Modes of pentatonic minor');
   for (const sc of findBranch('pentatonic', 'pentatonic_modes').scales) {
     take(encodePickerKey('pentatonic', 'pentatonic_modes', sc.id), 'Modes of pentatonic minor');

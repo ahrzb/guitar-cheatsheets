@@ -245,7 +245,7 @@ const ScaleSearchCombobox = forwardRef<ScaleSearchComboboxHandle, ScaleSearchCom
                   ? `${opt.label}. Sets root to ${parsedQuery.tonicLabel} and this scale.`
                   : undefined;
               return (
-                <li key={opt.value} className="list-none">
+                <li key={`${opt.value}::${i}`} className="list-none">
                   {showGroup && (
                     <div className="bg-stone-50/90 px-3 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wide text-stone-400 dark:bg-gray-800 dark:text-stone-500">
                       {opt.groupLabel}
