@@ -409,22 +409,24 @@ export default function Scales() {
           <Fretboard ref={fretboardRef}
             fluid
             frets="absolute"
-            lowestFret={0}
-            numFrets={25}
+            numFrets={24}
             openStringMidis={SEVEN_STRING_HCV_MIDI_MAP}
             tonic={PITCH_CLASS_NAMES[tonicPitchClass]}
             showWarps
             play="custom"
             showPlayButton={false}
-            colorMode="scale"
+            colorMode="interval"
             labelMode={labelKind === 'notes' ? 'pitch' : 'scale'}
             highlightDegrees={hoveredChordDegrees}
           >
             {SEVEN_STRING_HCV_TUNES.map((tune) => {
-              const openPc = SEVEN_STRING_HCV_MIDI_MAP[tune]! % 12;
+              const openPc       = SEVEN_STRING_HCV_MIDI_MAP[tune]! % 12;
+              const openInterval = ((openPc - tonicPitchClass) % 12 + 12) % 12;
+              const openIsActive = activeIntervalSet.has(openInterval);
               return (
-                <FretboardString key={tune} tune={tune}>
-                  {Array.from({ length: 25 }, (_, fret) => {
+                <FretboardString key={tune} tune={tune} open={openIsActive}>
+                  {Array.from({ length: 24 }, (_, i) => {
+                    const fret = i + 1;
                     const notePc = (openPc + fret) % 12;
                     const relToTonic = ((notePc - tonicPitchClass) % 12 + 12) % 12;
                     const dotKey = `${tune}:${fret}`;

@@ -44,86 +44,221 @@ const DOT_CLS =
 // ─── Fretboard ────────────────────────────────────────────────────────────────
 
 type FretboardProps = {
-  tonic?:        string;
-  scale?:        string;
-  chordQuality?: string;
+  // ── Tonal context ────────────────────────────────────────────────────────────
+
   /**
-   * How explicit `Note fret={n}` values are interpreted. Defaults to `'relative'`.
+   * Root / tonic note name, e.g. `"A"`, `"Bb"`, `"F#"`.
+   * Required whenever you want interval-relative coloring or labeling (`colorMode='interval'`,
+   * `'scale'`, or `'chord'`).  Also serves as the origin for `fretRef` auto-detection.
    *
-   *   'relative' — `fret` is an offset from `fretRef` (defaults to `lowestFret`).
-   *     fret=0  → fretRef, fret=1 → fretRef+1, fret=-2 → fretRef-2.
-   *     Use for movable shapes; the numbers stay the same regardless of neck position.
+   * If omitted and a `scale` or `chordQuality` is set, the tonic is inferred from the first
+   * `Note` child that carries both a `fret`/`note` and a `scaleDegree` prop.
+   */
+  tonic?:        string;
+
+  /**
+   * Named scale for automatic degree computation, e.g. `"major"`, `"dorian"`, `"naturalMinor"`.
+   * When set, every note's pitch class is looked up against the scale intervals and a degree
+   * label (`"1"`, `"b3"`, `"5"`, …) is assigned automatically — you do NOT need to pass
+   * `scaleDegree` on individual `Note` children.
    *
-   *   'absolute' — `fret` is the actual neck fret (0 = nut/open).
-   *     Use for open-position diagrams where specific fret numbers matter.
+   * Requires `tonic` (or an inferrable tonic).  Sets the default `colorMode` and `labelMode`
+   * to `'scale'`.
    *
-   * When `note` or `scaleDegree` is already given on a `Note`, the `fret` prop is
-   * optional — the nearest occurrence at or above `lowestFret` is inferred automatically.
+   * Available keys: `"major"` `"naturalMinor"` `"dorian"` `"phrygian"` `"lydian"`
+   *                 `"mixolydian"` `"locrian"`.
+   *
+   * **Tip — manual degree workflow:** If your scale isn't in the list (e.g. pentatonic,
+   * custom), skip this prop and instead pass `scaleDegree` on each `Note` child explicitly,
+   * then use `colorMode='interval'` so open-string headers are colored from `tonic` alone
+   * without needing scale data.
+   */
+  scale?:        string;
+
+  /**
+   * Named chord quality for automatic chord-degree computation, e.g. `"maj"`, `"m7"`, `"dom7"`.
+   * Works the same as `scale` but maps intervals to chord tones (`"R"`, `"3"`, `"b7"`, …).
+   * Sets the default `colorMode` and `labelMode` to `'chord'`.
+   * Can be combined with `scale` — the scale takes precedence for `colorMode='scale'`.
+   */
+  chordQuality?: string;
+
+  // ── Fret window ──────────────────────────────────────────────────────────────
+
+  /**
+   * How `Note fret={n}` values on children are interpreted.  Defaults to `'relative'`.
+   *
+   *   `'relative'` — `fret` is an offset from `fretRef`.
+   *     • fret=0 → fretRef, fret=1 → fretRef+1, fret=-1 → fretRef-1.
+   *     • Use for movable shapes (Triads page): the numbers stay the same regardless of
+   *       where on the neck the window is placed.
+   *     • When `lowestFret` is not set the window is auto-centered around the detected notes.
+   *
+   *   `'absolute'` — `fret` is the actual neck fret number (1 = 1st fret, 12 = 12th, …).
+   *     • Use for full-neck scale diagrams (Scales page) where specific positions matter.
+   *     • When `lowestFret` is not set and `frets='absolute'`, the window starts at 0,
+   *       which shows the nut; the first column rendered is fret 1 (the nut bar represents
+   *       fret 0 / open strings).
+   *
+   * When `note` or `scaleDegree` is given on a `Note` (without an explicit `fret`), the
+   * nearest matching fret within the window is inferred automatically in both modes.
    */
   frets?:        'absolute' | 'relative';
+
   /**
-   * The absolute neck fret to label "0" in the footer (and origin for relative `Note fret=`).
-   * Defaults to `lowestFret`.
+   * The absolute neck fret that maps to column 0 in the footer and acts as the origin for
+   * `frets='relative'` note offsets.  Defaults to `lowestFret`.
    *
-   * Example: `lowestFret={0} fretRef={2}` with an Am shape makes A (at absolute fret 2 on
-   * the G string) sit at column 0, and notes below it (E at fret 0, C at fret 1) are labeled
-   * -2 and -1 respectively.
+   * Useful when you want the window to show some frets *below* the reference point:
+   *   `lowestFret={3} fretRef={5}` → window is frets 3–7, footer labels are -2, -1, 0, +1, +2,
+   *   and `Note fret={0}` lands on absolute fret 5.
+   *
+   * For movable chord shapes (Triads), set both `lowestFret` and `fretRef` to the shape's
+   * minimum fret so that `Note fret={0}` = the lowest note in the shape.
    */
   fretRef?:      number;
+
   /**
-   * Label mode controlling dot text. Defaults to `'scale'` when a scale is set, `'chord'` when
-   * only chordQuality is set, `'pitch'` otherwise.
-   */
-  labelMode?:    LabelMode;
-  /**
-   * What note attribute drives dot/cell color coding.
-   * Defaults to `'scale'` when a scale is set, `'chord'` when only chordQuality is set, `'pitch'` otherwise.
-   */
-  colorMode?:    ColorBy;
-  /** Enable playback. 'arpeggio' = bass→treble one at a time; 'chord' = all at once; 'custom' = ordered by Note playSeq prop. */
-  play?:         'arpeggio' | 'chord' | 'custom';
-  /** Hide the built-in play button in the footer. Useful when a parent provides its own transport. Defaults to true. */
-  showPlayButton?: boolean;
-  /** Override open-string MIDI values. Defaults to standard guitar tuning. */
-  openStringMidis?: Record<string, number>;
-  /** Show warp indicators between string pairs whose interval deviates from P4. Defaults to false. */
-  showWarps?: boolean;
-  /**
-   * Scale degree labels whose dots should show the highlight ring (same style as playback).
-   * Useful for previewing a chord on hover before the arpeggio fires.
-   * E.g. ['1', '3', '5'] lights up all root/third/fifth dots.
-   */
-  highlightDegrees?: string[];
-  /** Open-string tunes that should show the highlight ring on their header cell. */
-  highlightedOpenTunes?: ReadonlySet<string>;
-  /** When false, suppresses the translucent ghost-dot preview on empty cells. Defaults to true. */
-  showGhostPreview?: boolean;
-  /** Called when the pointer enters a fret cell. Pass null on mouse-leave. */
-  onCellHover?: (cell: { tune: string; fret: number } | null) => void;
-  /** Called when a fret cell is clicked. */
-  onCellClick?: (tune: string, fret: number) => void;
-  /**
-   * When true, the diagram stretches to fill its container width (with overflow-x-auto
-   * for very narrow screens). When false (default), the diagram is exactly as wide as
-   * its content — suitable for inline or card contexts like Triads.
-   */
-  fluid?: boolean;
-  /**
-   * Maximum width in pixels for the diagram when `fluid` is true.
-   * Creates three responsive zones:
-   *   • below natural content width  → scrollable (overflow-x-auto)
-   *   • between natural and maxWidth → stretches to fill the container
-   *   • above maxWidth               → stays fixed at maxWidth
-   * Has no effect when `fluid` is false.
-   */
-  maxWidth?: number;
-  /**
-   * First absolute neck fret to display. When omitted and `frets='relative'` with `fretRef`
-   * set, the window is auto-centered: start = `fretRef − ⌊(numFrets−1)/2⌋`.
-   * Falls back to 0 otherwise.
+   * First absolute neck fret included in the display window.
+   *
+   * Omit for auto-detection:
+   *   • `frets='relative'` with `fretRef` set  → `fretRef − ⌊(numFrets−1)/2⌋`
+   *   • `frets='relative'` without `fretRef`   → centered on detected note range;
+   *     open strings (`String open`) are excluded from detection so they never pull
+   *     the window toward fret 0.
+   *   • `frets='absolute'` without `lowestFret` → 0 (shows nut; first column is fret 1).
    */
   lowestFret?:   number;
+
+  /**
+   * Number of fret columns to render.  Defaults to 5.
+   *
+   * When `frets='absolute'` and the nut is shown (lowestFret=0 or omitted), the nut bar
+   * occupies the fret-0 slot visually — the `numFrets` columns begin at fret 1.
+   * So `numFrets={24}` shows frets 1–24, which covers a standard guitar neck.
+   */
   numFrets?:     number;
+
+  // ── Visual modes ─────────────────────────────────────────────────────────────
+
+  /**
+   * Controls what text is shown inside each dot.  Defaults to `'scale'` when a scale is
+   * set, `'chord'` when only chordQuality is set, `'pitch'` otherwise.
+   *
+   *   `'scale'`     — scale degree label from the `Note` child's `scaleDegree` prop or from
+   *                   the auto-computed scale data (requires `scale` prop).
+   *   `'chord'`     — chord-tone label (requires `chordQuality` prop).
+   *   `'pitch'`     — note name, e.g. `"F#"`.
+   *   `'pitchOct'`  — scientific pitch, e.g. `"F#4"` (requires MIDI data).
+   *   `'interval'`  — interval from tonic: `"R"`, `"m3"`, `"P5"`, … (requires `tonic`).
+   *
+   * Open-string header sub-labels follow the same mode; modes that depend on unavailable
+   * data silently show nothing below the string name.
+   */
+  labelMode?:    LabelMode;
+
+  /**
+   * What drives the color of each dot and open-string header.
+   * Defaults to `'scale'` when a scale is set, `'chord'` when only chordQuality is set,
+   * `'pitch'` otherwise.
+   *
+   *   `'scale'`    — colored by scale degree; requires `scaleDeg` on the row/dot (either from
+   *                  the `scale` prop or from explicit `scaleDegree` on `Note` children).
+   *                  Open-string headers are gray if scaleDeg is unavailable.
+   *   `'chord'`    — colored by chord tone; same caveat as `'scale'`.
+   *   `'pitch'`    — colored by absolute pitch class; always works.
+   *   `'interval'` — colored by interval from tonic; requires `tonic`; always works for open
+   *                  strings.  **Use this when passing `scaleDegree` manually on `Note` children
+   *                  instead of using the `scale` prop** — it gives the same degree colors
+   *                  without needing scale data, so open-string headers are colored correctly.
+   *   `'none'`     — dots uncolored (gray); open strings still show their degree color.
+   */
+  colorMode?:    ColorBy;
+
+  // ── Open strings ─────────────────────────────────────────────────────────────
+  //
+  // Mark a `String` child with `open={true}` when that string's open note belongs to the
+  // current scale/chord.  The string's `<th>` header cell is then colored and labeled
+  // (using `colorMode` / `labelMode`) instead of rendering a dot at fret 0.
+  //
+  // Color is derived from the row's `notePc` + the active `colorMode`:
+  //   • 'interval' / 'pitch'  → always colored (only needs `tonic` / `notePc`).
+  //   • 'scale' / 'chord'     → colored only when scale/chord data is available via the
+  //                             `scale` / `chordQuality` props.  If you manage degrees
+  //                             manually via `Note scaleDegree`, use `colorMode='interval'`.
+  //
+  // Do NOT also pass a fret-0 `Note` child on an open string — the header already
+  // represents that position.  Start your note loop from fret 1.
+
+  // ── Playback ─────────────────────────────────────────────────────────────────
+
+  /** Enable playback. `'arpeggio'` = bass→treble one note at a time; `'chord'` = all at once;
+   *  `'custom'` = order defined by `Note playSeq` props. */
+  play?:         'arpeggio' | 'chord' | 'custom';
+
+  /** Show the built-in ▶ play button in the footer.  Defaults to `true`.
+   *  Set to `false` when a parent provides its own transport or the diagram is purely visual. */
+  showPlayButton?: boolean;
+
+  // ── Highlighting ─────────────────────────────────────────────────────────────
+
+  /**
+   * Scale degree labels whose dots should show a highlight ring (same style as playback).
+   * Useful for previewing a chord on hover: pass `['1', '3', '5']` to light up all
+   * root/third/fifth dots without triggering audio.
+   */
+  highlightDegrees?: string[];
+
+  /**
+   * String tune names (e.g. `"e"`, `"B"`) whose open-string header cells should show a
+   * highlight ring.  Used by the Chords page to indicate which open strings are part of
+   * the hovered voicing.
+   */
+  highlightedOpenTunes?: ReadonlySet<string>;
+
+  /**
+   * When `false`, suppresses the translucent ghost-dot that previews what note would land
+   * on an empty cell when the pointer hovers over it.  Defaults to `true`.
+   * Turn off for static reference diagrams (Triads page) where hover noise is distracting.
+   */
+  showGhostPreview?: boolean;
+
+  // ── Interaction callbacks ─────────────────────────────────────────────────────
+
+  /** Called when the pointer enters a fret cell; called with `null` on mouse-leave from
+   *  the whole diagram. */
+  onCellHover?: (cell: { tune: string; fret: number } | null) => void;
+
+  /** Called when a fret cell is clicked. */
+  onCellClick?: (tune: string, fret: number) => void;
+
+  // ── Layout ───────────────────────────────────────────────────────────────────
+
+  /**
+   * When `true`, the diagram stretches to fill its container width (with `overflow-x-auto`
+   * for very narrow screens).  When `false` (default), the diagram is exactly as wide as
+   * its content — suitable for inline or card contexts (Triads page).
+   */
+  fluid?: boolean;
+
+  /**
+   * Maximum pixel width when `fluid` is `true`.  Creates three responsive zones:
+   *   • below natural content width       → scrollable
+   *   • between natural width and maxWidth → stretches to fill
+   *   • above maxWidth                    → capped at maxWidth
+   * No effect when `fluid` is `false`.
+   */
+  maxWidth?: number;
+
+  /** Override open-string MIDI note numbers.  Defaults to standard guitar tuning
+   *  (`{ E: 40, A: 45, D: 50, G: 55, B: 59, e: 64 }`). */
+  openStringMidis?: Record<string, number>;
+
+  /** Show warp indicators between adjacent string pairs whose interval deviates from a
+   *  perfect fourth.  Useful for diagrams that span the G–B string break.  Defaults to `false`. */
+  showWarps?: boolean;
+
+  /** `String` and `Note` descriptor children. */
   children:      ReactNode;
 };
 
@@ -261,7 +396,7 @@ export const Fretboard = forwardRef<FretboardHandle, FretboardProps>(function Fr
   // ── Derived layout ────────────────────────────────────────────────────────
 
   const showNut = windowStart === 0 && frets === 'absolute';
-  const cols = Array.from({ length: numFrets }, (_, i) => windowStart + i);
+  const cols = Array.from({ length: numFrets }, (_, i) => (showNut ? 1 : windowStart) + i);
   const nc   = cols.length;
 
   const nutCellCls = showNut
