@@ -458,9 +458,6 @@ export function getFlatScaleOptions(): FlatScaleOption[] {
     used.add(value);
   }
 
-  take(encodePickerKey('pentatonic', 'minor', 'minor_pent'), 'Common scales');
-  take(encodePickerKey('diatonic', 'church_modes', 'aeolian'), 'Common scales');
-
   const naturalMinorModeIds = ['ionian', 'dorian', 'phrygian', 'lydian', 'mixolydian', 'locrian'] as const;
   for (const scaleId of naturalMinorModeIds) {
     take(encodePickerKey('diatonic', 'church_modes', scaleId), 'Modes of natural minor');

@@ -23,6 +23,10 @@ type ScaleSearchComboboxProps = {
   compact?: boolean;
   showSelectionCaption?: boolean;
   inputAriaLabel?: string;
+  /** Set of bookmarked scale `value` keys. */
+  favorites?: ReadonlySet<string>;
+  /** Called when the user clicks the bookmark button on a row. */
+  onToggleFavorite?: (value: string) => void;
 };
 
 export type ScaleSearchComboboxHandle = {
@@ -43,6 +47,8 @@ const ScaleSearchCombobox = forwardRef<ScaleSearchComboboxHandle, ScaleSearchCom
       compact = false,
       showSelectionCaption = true,
       inputAriaLabel = 'Search or choose a scale',
+      favorites,
+      onToggleFavorite,
     },
     ref,
   ) {
@@ -77,6 +83,16 @@ const ScaleSearchCombobox = forwardRef<ScaleSearchComboboxHandle, ScaleSearchCom
     () => filterFlatScaleOptions(flatOptions, parsedQuery.scaleSearchQuery),
     [flatOptions, parsedQuery.scaleSearchQuery],
   );
+
+  /** Filtered list with bookmarked scales pinned to a "Bookmarks" section at the top. */
+  const listItems = useMemo(() => {
+    if (!favorites || favorites.size === 0) return filtered;
+    const pinned = filtered
+      .filter(o => favorites.has(o.value))
+      .map(o => ({ ...o, groupLabel: 'Bookmarks' }));
+    if (pinned.length === 0) return filtered;
+    return [...pinned, ...filtered];
+  }, [filtered, favorites]);
 
   useEffect(() => {
     if (!open) return;
@@ -123,7 +139,7 @@ const ScaleSearchCombobox = forwardRef<ScaleSearchComboboxHandle, ScaleSearchCom
       e.preventDefault();
       return;
     }
-    const maxH = Math.max(0, filtered.length - 1);
+    const maxH = Math.max(0, listItems.length - 1);
     if (e.key === 'ArrowDown') {
       setHighlight((h) => Math.min(h + 1, maxH));
       e.preventDefault();
@@ -134,8 +150,8 @@ const ScaleSearchCombobox = forwardRef<ScaleSearchComboboxHandle, ScaleSearchCom
       e.preventDefault();
       return;
     }
-    if (e.key === 'Enter' && filtered[highlight]) {
-      commitPick(filtered[highlight]);
+    if (e.key === 'Enter' && listItems[highlight]) {
+      commitPick(listItems[highlight]);
       e.preventDefault();
     }
   };
@@ -148,9 +164,9 @@ const ScaleSearchCombobox = forwardRef<ScaleSearchComboboxHandle, ScaleSearchCom
       <button
         type="button"
         className={
-          `flex w-full items-center gap-2 rounded-xl border border-stone-200/90 bg-white text-left text-sm text-stone-900 shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-shadow ` +
-          `hover:border-stone-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-900/15 focus-visible:ring-offset-2 ` +
-          `dark:border-stone-600 dark:bg-gray-900 dark:text-stone-100 dark:hover:border-stone-500 dark:focus-visible:ring-stone-100/25 dark:focus-visible:ring-offset-gray-950 ` +
+          'flex w-full items-center gap-2 rounded-xl border border-stone-200/90 bg-white text-left text-sm text-stone-900 shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-shadow ' +
+          'hover:border-stone-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-900/15 focus-visible:ring-offset-2 ' +
+          'dark:border-stone-600 dark:bg-gray-900 dark:text-stone-100 dark:hover:border-stone-500 dark:focus-visible:ring-stone-100/25 dark:focus-visible:ring-offset-gray-950 ' +
           triggerPad
         }
         aria-expanded={open}
@@ -189,7 +205,7 @@ const ScaleSearchCombobox = forwardRef<ScaleSearchComboboxHandle, ScaleSearchCom
 
       {showSelectionCaption && !open && !isCustom && selectedOption && (
         <p className="mt-1.5 truncate text-xs text-stone-500 dark:text-stone-400" title={selectedOption.groupLabel}>
-          <span className="text-stone-400 dark:text-stone-500">Selected · </span>
+          <span className="text-stone-400 dark:text-stone-500">{'Selected · '}</span>
           {selectedOption.groupLabel}
         </p>
       )}
@@ -213,7 +229,7 @@ const ScaleSearchCombobox = forwardRef<ScaleSearchComboboxHandle, ScaleSearchCom
               aria-controls={listId}
               aria-autocomplete="list"
               autoComplete="off"
-              placeholder="Name, family, mode… or e.g. F# · F#m · C dorian"
+              placeholder={'Name, family, mode… or e.g. F# · F#m · C dorian'}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={onSearchKeyDown}
@@ -226,60 +242,71 @@ const ScaleSearchCombobox = forwardRef<ScaleSearchComboboxHandle, ScaleSearchCom
             aria-label="Scale results"
             className="max-h-72 overflow-auto py-1"
           >
-            {filtered.length === 0 && (
+            {listItems.length === 0 && (
               <li className="px-4 py-3 text-sm text-stone-500 dark:text-stone-400">
-                No scales match “{query.trim()}”.
+                {'No scales match "' + query.trim() + '".'}
               </li>
             )}
-            {filtered.map((opt: FlatScaleOption, i: number) => {
-              const prev = filtered[i - 1];
+            {listItems.map((opt: FlatScaleOption, i: number) => {
+              const prev = listItems[i - 1];
               const showGroup = i === 0 || (prev != null && opt.groupLabel !== prev.groupLabel);
+              const isFav = favorites?.has(opt.value) ?? false;
               const tonicHint =
                 parsedQuery.tonicLabel != null ? (
                   <span className="mt-1.5 block text-[11px] leading-snug text-sky-700 dark:text-sky-400">
-                    Root → {parsedQuery.tonicLabel}; also selects this scale.
+                    {'Root → ' + parsedQuery.tonicLabel + '; also selects this scale.'}
                   </span>
                 ) : null;
               const pickAria =
                 parsedQuery.tonicLabel != null
-                  ? `${opt.label}. Sets root to ${parsedQuery.tonicLabel} and this scale.`
+                  ? opt.label + '. Sets root to ' + parsedQuery.tonicLabel + ' and this scale.'
                   : undefined;
               return (
-                <li key={`${opt.value}::${i}`} className="list-none">
+                <li key={opt.value + '::' + i} className="list-none">
                   {showGroup && (
                     <div className="bg-stone-50/90 px-3 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wide text-stone-400 dark:bg-gray-800 dark:text-stone-500">
                       {opt.groupLabel}
                     </div>
                   )}
-                  <button
-                    type="button"
-                    role="option"
-                    aria-selected={value === opt.value}
-                    aria-label={pickAria}
-                    className={`
-                      flex w-full items-start gap-2 px-3 py-2.5 text-left transition-colors
-                      ${i === highlight ? 'bg-stone-100 dark:bg-gray-800' : 'hover:bg-stone-50 dark:hover:bg-gray-800/80'}
-                    `}
+                  <div
+                    className={'flex items-start transition-colors ' + (i === highlight ? 'bg-stone-100 dark:bg-gray-800' : 'hover:bg-stone-50 dark:hover:bg-gray-800/80')}
                     onMouseEnter={() => setHighlight(i)}
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => commitPick(opt)}
                   >
-                    <span className="min-w-0 flex-1">
-                      <span
-                        className={`block text-sm font-medium ${
-                          i === highlight
-                            ? 'text-stone-900 dark:text-stone-100'
-                            : 'text-stone-800 dark:text-stone-200'
-                        }`}
+                    <button
+                      type="button"
+                      role="option"
+                      aria-selected={value === opt.value}
+                      aria-label={pickAria}
+                      className="flex min-w-0 flex-1 items-start gap-2 px-3 py-2.5 text-left"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => commitPick(opt)}
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span
+                          className={'block text-sm font-medium ' + (i === highlight ? 'text-stone-900 dark:text-stone-100' : 'text-stone-800 dark:text-stone-200')}
+                        >
+                          {opt.label}
+                        </span>
+                        <span className="mt-1 block">
+                          <ScaleDegreeChips steps={opt.steps} />
+                        </span>
+                        {tonicHint}
+                      </span>
+                    </button>
+                    {onToggleFavorite && (
+                      <button
+                        type="button"
+                        aria-label={isFav ? 'Remove bookmark' : 'Bookmark this scale'}
+                        className={'shrink-0 self-center px-3 py-2.5 transition-colors ' + (isFav ? 'text-amber-400 hover:text-amber-500 dark:hover:text-amber-300' : 'text-stone-300 hover:text-amber-400 dark:text-stone-600 dark:hover:text-amber-400')}
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={(e) => { e.stopPropagation(); onToggleFavorite(opt.value); }}
                       >
-                        {opt.label}
-                      </span>
-                      <span className="mt-1 block">
-                        <ScaleDegreeChips steps={opt.steps} />
-                      </span>
-                      {tonicHint}
-                    </span>
-                  </button>
+                        <svg className="h-4 w-4" viewBox="0 0 24 24" fill={isFav ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                          <path d="M5 3h14a1 1 0 0 1 1 1v17l-8-4-8 4V4a1 1 0 0 1 1-1z" />
+                        </svg>
+                      </button>
+                    )}
+                  </div>
                 </li>
               );
             })}

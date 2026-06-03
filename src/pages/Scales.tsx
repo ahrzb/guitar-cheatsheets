@@ -13,6 +13,7 @@ import {
   catalogKeyForActiveSteps,
   findScale,
 } from '../data/scaleHierarchy';
+import { useFavoriteScales } from '../hooks/useFavoriteScales';
 import {
   buildScaleFromHierarchy,
   buildScaleFromPickerKey,
@@ -73,6 +74,7 @@ export default function Scales() {
   const [twoStringSort, setTwoStringSort] = useState<TwoStringPatternSortMode>('degree');
   const [tonicPitchClass, setTonicPitchClass] = useState(9);
   const { ready: guitarReady } = useGuitarAudio();
+  const { favorites, toggleFavorite } = useFavoriteScales();
   const scaleSearchRef = useRef<ScaleSearchComboboxHandle>(null);
   const fretboardRef = useRef<FretboardHandle>(null);
 
@@ -370,6 +372,8 @@ export default function Scales() {
               onPick={onScalePick}
               containerClassName="relative w-full min-w-0 max-w-full"
               showSelectionCaption={false}
+              favorites={favorites}
+              onToggleFavorite={toggleFavorite}
             />
           </div>
           <FretboardLabelModeToggle variant="minimal" value={labelKind} onChange={setLabelKind} />
