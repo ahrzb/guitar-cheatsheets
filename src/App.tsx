@@ -9,12 +9,13 @@ import WarpTest from './pages/WarpTest';
 import AppLogoMark from './components/AppLogoMark';
 import AudioSidebarControls from './components/AudioSidebarControls';
 import ThemeToggle from './components/ThemeToggle';
-import { EarTrainingNavIcon, HelpNavIcon, ScalesNavIcon, TriadsNavIcon } from './components/NavIcons';
+import { EarTrainingNavIcon, HelpNavIcon, ScalesNavIcon, ShapesNavIcon, TriadsNavIcon } from './components/NavIcons';
 
 const navItems = [
   { to: '/scales', label: 'Scales', Icon: ScalesNavIcon },
   { to: '/chords', label: 'Chords', Icon: TriadsNavIcon },
-  { to: '/ear', label: 'Ear', Icon: EarTrainingNavIcon },
+  { to: '/triads', label: 'Triads', Icon: ShapesNavIcon },
+  { to: '/ear',    label: 'Ear',    Icon: EarTrainingNavIcon },
 ] as const;
 
 export default function App() {

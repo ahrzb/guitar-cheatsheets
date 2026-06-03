@@ -1,182 +1,208 @@
-import { Fretboard, String as FretString, Note } from '../components/Fretboard';
-import type { ReactNode } from 'react';
+import { useMemo, useState } from 'react';
+import { Fretboard, Note as FretboardNote, String as FretboardString } from '../components/Fretboard';
+import { PITCH_CLASS_NAMES } from '../utils/noteLabel';
+import {
+  enumerateVoicingShapes,
+  placeVoicingShapeOnNeck,
+  VOICING_STRING_NAMES,
+  VOICING_OPEN_MIDIS,
+  type VoicingShape,
+} from '../utils/voicingEnumerator';
 
-function TriadExample({ title, description, children }: { title: string; description: string; children: ReactNode }) {
+// ─── Chord catalog ─────────────────────────────────────────────────────────────
+
+type ChordDef   = { label: string; intervals: number[] };
+type ChordGroup = { label: string; chords: ChordDef[] };
+
+const CHORD_GROUPS: ChordGroup[] = [
+  {
+    label: 'Triads',
+    chords: [
+      { label: 'Major',       intervals: [0, 4, 7] },
+      { label: 'Minor',       intervals: [0, 3, 7] },
+      { label: 'Diminished',  intervals: [0, 3, 6] },
+      { label: 'Augmented',   intervals: [0, 4, 8] },
+      { label: 'Sus2',        intervals: [0, 2, 7] },
+      { label: 'Sus4',        intervals: [0, 5, 7] },
+    ],
+  },
+  {
+    label: '7th Shells',
+    chords: [
+      { label: 'Dominant 7',    intervals: [0, 4, 10] },
+      { label: 'Major 7',       intervals: [0, 4, 11] },
+      { label: 'Minor 7',       intervals: [0, 3, 10] },
+      { label: 'Minor-Major 7', intervals: [0, 3, 11] },
+    ],
+  },
+  {
+    label: 'Power+Add',
+    chords: [
+      { label: 'Power add2',  intervals: [0, 2,  7] },
+      { label: 'Power add4',  intervals: [0, 5,  7] },
+      { label: 'Power add6',  intervals: [0, 7,  9] },
+      { label: 'Power add♭7', intervals: [0, 7, 10] },
+      { label: 'Power add7',  intervals: [0, 7, 11] },
+    ],
+  },
+  {
+    label: 'Clusters',
+    chords: [
+      { label: 'Major',    intervals: [0, 4, 5] },
+      { label: 'Minor',    intervals: [0, 3, 5] },
+      { label: 'Phrygian', intervals: [0, 1, 5] },
+    ],
+  },
+];
+
+// ─── String sets ──────────────────────────────────────────────────────────────
+
+const STRING_SETS = ['E–A–D', 'A–D–G', 'D–G–B', 'G–B–e'] as const;
+type StringSet = typeof STRING_SETS[number];
+
+const STRING_SET_INDICES: Record<StringSet, [number, number, number]> = {
+  'E–A–D': [0, 1, 2],
+  'A–D–G': [1, 2, 3],
+  'D–G–B': [2, 3, 4],
+  'G–B–e': [3, 4, 5],
+};
+
+/** All movable 3-string shapes for the given intervals on the given string set. */
+function shapesOnStringSet(intervals: number[], set: StringSet): VoicingShape[] {
+  const target  = STRING_SET_INDICES[set];
+  const n       = new Set(intervals).size;
+  return enumerateVoicingShapes(intervals, 4).filter(shape => {
+    if (shape.stringCount !== n) return false;
+    const got = shape.notes.map(note => note.stringIdx).sort((a, b) => a - b);
+    return got.length === target.length && got.every((idx, i) => idx === target[i]);
+  });
+}
+
+// ─── Shape card ────────────────────────────────────────────────────────────────
+
+const ROOT_PC   = 9;                       // A gives comfortable neck positions
+const ROOT_NAME = PITCH_CLASS_NAMES[ROOT_PC]!;
+
+function ShapeCard({ shape }: { shape: VoicingShape }) {
+  // Pick the lowest fully-fretted placement (no open strings)
+  const placement = useMemo(() => {
+    const placements = placeVoicingShapeOnNeck(shape, ROOT_PC, 0, 22);
+    return placements.find(p => Math.min(...p.notes.map(n => n.fret)) >= 1) ?? null;
+  }, [shape]);
+
+  if (!placement) return null;
+
+  const notes    = placement.notes;
+  const minFret  = Math.min(...notes.map(n => n.fret));
+  const numFrets = 5; // fixed width so all cards align in the grid
+
+  // High string first so the diagram reads treble-at-top (HCV order)
+  const stringIndices = [...new Set(notes.map(n => n.stringIdx))].sort((a, b) => b - a);
+
   return (
-    <section className="min-w-0 max-w-full space-y-3">
-      <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-600 dark:text-gray-300">{title}</h2>
-      <p className="max-w-prose text-sm text-stone-600 dark:text-stone-400">{description}</p>
-      {children}
-    </section>
+    <div className="shrink-0">
+      <Fretboard
+        tonic={ROOT_NAME}
+        frets="relative"
+        fretRef={minFret}
+        lowestFret={minFret}
+        numFrets={numFrets}
+        openStringMidis={VOICING_OPEN_MIDIS}
+        colorMode="interval"
+        labelMode="interval"
+        showPlayButton={false}
+        showGhostPreview={false}
+      >
+        {stringIndices.map(si => {
+          const tune = VOICING_STRING_NAMES[si]!;
+          const note = notes.find(n => n.stringIdx === si)!;
+          return (
+            <FretboardString key={tune} tune={tune}>
+              <FretboardNote fret={note.fret - minFret} />
+            </FretboardString>
+          );
+        })}
+      </Fretboard>
+    </div>
   );
 }
 
+// ─── Shapes page ──────────────────────────────────────────────────────────────
+
 export default function Triads() {
+  const [groupIdx,    setGroupIdx]    = useState(0);
+  const [stringSet,   setStringSet]   = useState<StringSet>('G–B–e');
+
+  const group = CHORD_GROUPS[groupIdx]!;
+
+  // For each chord type in the selected category, pre-compute shapes for the selected string set
+  const chordShapes = useMemo(
+    () => group.chords.map(chord => ({
+      label:  chord.label,
+      shapes: shapesOnStringSet(chord.intervals, stringSet),
+    })),
+    [group, stringSet],
+  );
+
   return (
-    <div className="w-full min-w-0 max-w-full space-y-10">
-      <p className="max-w-prose text-sm text-stone-600 dark:text-stone-400">
-        Triad shapes on three strings (treble to bass: e–B–G). Toggle between degree/interval and note name views.
-      </p>
+    <div className="w-full min-w-0 max-w-full space-y-5">
 
-      {/* ── Scale mode: tonic + scale known ── */}
-      <TriadExample
-        title="G major (open G & B) — scale mode"
-        description="Tonic and scale known → dots show scale degrees; open strings colored by degree."
-      >
-        {/* G at fret 3 on e (degree 1), B open (degree 3), G open (degree 1) */}
-        <Fretboard tonic="G" scale="major" frets="absolute" lowestFret={0} numFrets={5} play="arpeggio">
-          <FretString tune="e">
-            <Note scaleDegree="1" />
-          </FretString>
-          <FretString tune="B" open />
-          <FretString tune="G" open />
-        </Fretboard>
-      </TriadExample>
+      {/* ── Category tabs ── */}
+      <div className="flex flex-wrap gap-1">
+        {CHORD_GROUPS.map((g, i) => (
+          <button
+            key={g.label}
+            type="button"
+            onClick={() => setGroupIdx(i)}
+            className={`rounded px-3 py-1 text-xs font-semibold transition-colors ${
+              i === groupIdx
+                ? 'bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900'
+                : 'bg-stone-100 text-stone-700 hover:bg-stone-200 dark:bg-gray-800 dark:text-stone-300 dark:hover:bg-gray-700'
+            }`}
+          >
+            {g.label}
+          </button>
+        ))}
+      </div>
 
-      {/* ── Scale mode: tonic inferred from note + scaleDegree ── */}
-      <TriadExample
-        title="C major (compact) — scale mode, tonic inferred"
-        description="No explicit tonic prop — tonic is inferred from note=C + scaleDegree=1. Frets inferred from note names."
-      >
-        {/* Anchor on B string: C fret 1 → tonic inferred. E=fret0 on e, G=fret0 on G. */}
-        <Fretboard scale="major" frets="absolute" lowestFret={0} numFrets={4} play="arpeggio">
-          <FretString tune="e">
-            <Note note="E" />
-          </FretString>
-          <FretString tune="B">
-            <Note note="C" scaleDegree="1" />
-          </FretString>
-          <FretString tune="G">
-            <Note note="G" />
-          </FretString>
-        </Fretboard>
-      </TriadExample>
+      {/* ── String set selector ── */}
+      <div className="flex flex-wrap gap-1">
+        {STRING_SETS.map(set => (
+          <button
+            key={set}
+            type="button"
+            onClick={() => setStringSet(set)}
+            className={`rounded px-3 py-1 font-mono text-xs font-semibold transition-colors ${
+              set === stringSet
+                ? 'bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900'
+                : 'bg-stone-100 text-stone-700 hover:bg-stone-200 dark:bg-gray-800 dark:text-stone-300 dark:hover:bg-gray-700'
+            }`}
+          >
+            {set}
+          </button>
+        ))}
+      </div>
 
-      {/* ── Chord + scale: both label modes available ── */}
-      <TriadExample
-        title="A minor (compact) — scale + chord mode"
-        description="Both scale and chordQuality set → toggle between scale degrees (1 b3 5 of A minor) and chord degrees (1 b3 5 of Am). They happen to match here; try the Bm example below for a mismatch."
-      >
-        <Fretboard tonic="A" scale="naturalMinor" chordQuality="minor" numFrets={5} play="chord">
-          <FretString tune="e">
-            <Note note="E" />
-          </FretString>
-          <FretString tune="B">
-            <Note note="C" />
-          </FretString>
-          <FretString tune="G">
-            <Note note="A" />
-          </FretString>
-        </Fretboard>
-      </TriadExample>
-
-      {/* ── iii chord: chord degrees vs scale degrees ── */}
-      <TriadExample
-        title="Bm — iii of G major (chord degrees vs scale degrees)"
-        description="Same notes (B D F#), two framings. Left: chord degrees within Bm (1, b3, 5). Right: scale degrees within G major (3, 5, 7). Frets are relative to lowestFret=2; note names drive placement."
-      >
-        <div className="flex flex-wrap gap-6">
-          {/* chord degree view */}
-          <div className="space-y-1">
-            <p className="text-xs font-mono text-gray-500 dark:text-gray-400">chord degrees (Bm)</p>
-            <Fretboard tonic="B" chordQuality="minor" numFrets={4}>
-              <FretString tune="e">
-                <Note note="F#" />
-              </FretString>
-              <FretString tune="B">
-                <Note note="D" />
-              </FretString>
-              <FretString tune="G">
-                <Note note="B" />
-              </FretString>
-            </Fretboard>
-          </div>
-          {/* scale degree view */}
-          <div className="space-y-1">
-            <p className="text-xs font-mono text-gray-500 dark:text-gray-400">scale degrees (G major)</p>
-            <Fretboard tonic="G" scale="major" numFrets={4}>
-              <FretString tune="e">
-                <Note note="F#" />
-              </FretString>
-              <FretString tune="B">
-                <Note note="D" />
-              </FretString>
-              <FretString tune="G">
-                <Note note="B" />
-              </FretString>
-            </Fretboard>
-          </div>
-        </div>
-      </TriadExample>
-
-      {/* ── Interval mode: fretted, no scale/chord context ── */}
-      <TriadExample
-        title="Mystery shape — interval mode"
-        description="No scale or chord context → no note names known, so frets are specified explicitly (relative to lowestFret=0)."
-      >
-        <Fretboard numFrets={5}>
-          <FretString tune="e">
-            <Note fret={0} />
-          </FretString>
-          <FretString tune="B">
-            <Note fret={2} />
-          </FretString>
-          <FretString tune="G">
-            <Note fret={1} />
-          </FretString>
-        </Fretboard>
-      </TriadExample>
-
-      {/* ── Interval mode: open chord, unknown scale ── */}
-      <TriadExample
-        title="Open Em shape — interval mode"
-        description="Open strings only, no scale context → intervals from the low E bass note."
-      >
-        <Fretboard frets="absolute" lowestFret={0} numFrets={5}>
-          <FretString tune="e" open />
-          <FretString tune="B" open />
-          <FretString tune="G" open />
-          <FretString tune="D">
-            <Note fret={2} />
-          </FretString>
-          <FretString tune="A">
-            <Note fret={2} />
-          </FretString>
-          <FretString tune="E" open />
-        </Fretboard>
-      </TriadExample>
-
-      {/* ── Tuning warps ── */}
-      <TriadExample
-        title="G–B warp — standard tuning"
-        description="Every adjacent string pair in standard tuning is a perfect 4th (5 st) except G–B, which is a major 3rd (4 st). The −1 warp means any shape crossing that boundary must shift 1 fret higher on the B side."
-      >
-        {/* Open Em: all three strings happen to be open chord tones — clean warp demo */}
-        <Fretboard tonic="E" chordQuality="minor" frets="absolute" lowestFret={0} numFrets={4} showWarps>
-          <FretString tune="e" open />
-          <FretString tune="B" open />
-          <FretString tune="G" open />
-        </Fretboard>
-      </TriadExample>
-
-      <TriadExample
-        title="Drop D warp — low string"
-        description="In drop D the low string drops from E2 to D2 (−2 st), making the D–A interval a perfect 5th (+2 from P4). The power-chord shape shifts: root + 5th becomes frets 0–0 instead of 0–2."
-      >
-        {/* D major: root D (open low string) + 5th A (open A string) — both fret 0 */}
-        <Fretboard
-          tonic="D"
-          chordQuality="major"
-          frets="absolute"
-          lowestFret={0}
-          numFrets={5}
-          openStringMidis={{ A: 45, D: 38 }}
-          showWarps
-        >
-          <FretString tune="A" open />
-          <FretString tune="D" open />
-        </Fretboard>
-      </TriadExample>
+      {/* ── Shape diagrams — one row per chord type ── */}
+      <div className="space-y-8">
+        {chordShapes.map(({ label, shapes }) =>
+          shapes.length === 0 ? null : (
+            <div key={label} className="space-y-2">
+              <h2 className="text-xs font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
+                {label}
+              </h2>
+              <div
+                className="grid gap-x-3 gap-y-4"
+                style={{ gridTemplateColumns: 'repeat(auto-fill, 241px)' }}
+              >
+                {shapes.map((shape, i) => (
+                  <ShapeCard key={i} shape={shape} />
+                ))}
+              </div>
+            </div>
+          )
+        )}
+      </div>
     </div>
   );
 }

@@ -41,6 +41,28 @@ export function TriadsNavIcon({ className = cls }: { className?: string }) {
   );
 }
 
+/** Chord box — movable shapes / triads reference */
+export function ShapesNavIcon({ className = cls }: { className?: string }) {
+  return (
+    <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden>
+      {/* Nut */}
+      <line x1="5" y1="6" x2="5" y2="18" strokeWidth="2.5" strokeLinecap="round" />
+      {/* Three string lines */}
+      <line x1="5" y1="9"  x2="19" y2="9"  strokeLinecap="round" />
+      <line x1="5" y1="13" x2="19" y2="13" strokeLinecap="round" />
+      <line x1="5" y1="17" x2="19" y2="17" strokeLinecap="round" />
+      {/* Three fret lines */}
+      <line x1="9"  y1="6" x2="9"  y2="18" strokeLinecap="round" />
+      <line x1="13" y1="6" x2="13" y2="18" strokeLinecap="round" />
+      <line x1="17" y1="6" x2="17" y2="18" strokeLinecap="round" />
+      {/* Dots — diagonal triad shape */}
+      <circle cx="9"  cy="9"  r="2" fill="currentColor" stroke="none" />
+      <circle cx="13" cy="13" r="2" fill="currentColor" stroke="none" />
+      <circle cx="17" cy="17" r="2" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
 export function EarTrainingNavIcon({ className = cls }: { className?: string }) {
   return (
     <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden>
