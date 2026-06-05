@@ -13,11 +13,12 @@
  *   chordDegree — chord degrees (available when chordQuality is set)
  */
 
-import { forwardRef, useImperativeHandle, useMemo, useState, type ReactNode } from 'react';
+import { forwardRef, useCallback, useImperativeHandle, useMemo, useRef, useState, type ReactNode } from 'react';
 import { PITCH_CLASS_HEX } from '../../utils/musicDegrees';
 import { midiToScientificNote, PITCH_CLASS_NAMES } from '../../utils/noteLabel';
 import type { ColorBy } from '../../types/colorMode';
 import { useGuitarAudio } from '../../audio/useGuitarAudio';
+import { playMidiNote } from '../../audio/electricGuitar';
 
 import { SEMITONE_TO_INTERVAL } from './musicData';
 import { FALLBACK_FILL, INTERVAL_DEGREE, degreeToFill, degreeFromPc, type IntervalTable } from './helpers';
@@ -232,6 +233,13 @@ type FretboardProps = {
   /** Called when a fret cell is clicked. */
   onCellClick?: (tune: string, fret: number) => void;
 
+  /**
+   * When `true`, clicking a dot plays that note via the guitar sampler.
+   * If audio hasn't been enabled yet, the first click automatically starts loading.
+   * A "Loading audio…" strip appears below the fretboard while samples load.
+   */
+  clickToPlay?: boolean;
+
   // ── Layout ───────────────────────────────────────────────────────────────────
 
   /**
@@ -289,13 +297,14 @@ export const Fretboard = forwardRef<FretboardHandle, FretboardProps>(function Fr
   showGhostPreview    = true,
   onCellHover,
   onCellClick,
+  clickToPlay     = false,
   fluid           = false,
   maxWidth,
   lowestFret,
   numFrets        = 5,
   children,
 }: FretboardProps, ref) {
-  const { ready: guitarReady } = useGuitarAudio();
+  const { ready: guitarReady, loading: audioLoading, enableAudio } = useGuitarAudio();
 
   const { tonicPc, scaleData, chordData, windowStart, refFret, midiMap, rows, rowWarps } =
     buildChordRows({ tonic, scale, chordQuality, frets, fretRef, lowestFret, numFrets, openStringMidis, showWarps, children });
@@ -317,6 +326,28 @@ export const Fretboard = forwardRef<FretboardHandle, FretboardProps>(function Fr
   useImperativeHandle(ref, () => ({ play: handlePlay, canPlay, playChord: handlePlayChord, playFrets: handlePlayFrets }), [handlePlay, canPlay, handlePlayChord, handlePlayFrets]);
 
   const [hoveredCell, setHoveredCell] = useState<{ tune: string; fret: number } | null>(null);
+
+  // ── Click-to-play flash ───────────────────────────────────────────────────
+  const [clickFlashKeys, setClickFlashKeys] = useState<ReadonlySet<string>>(new Set());
+
+  const flashDotKey = useCallback((dotKey: string) => {
+    setClickFlashKeys(prev => new Set(prev).add(dotKey));
+    setTimeout(() => {
+      setClickFlashKeys(prev => { const n = new Set(prev); n.delete(dotKey); return n; });
+    }, 400);
+  }, []);
+
+  const handleClickPlay = useCallback((dot: DotData | undefined) => {
+    if (!clickToPlay) return;
+    if (!guitarReady && !audioLoading) {
+      void enableAudio();
+      return;
+    }
+    if (guitarReady && dot?.midi != null) {
+      playMidiNote(dot.midi, 0.4);
+      flashDotKey(dot.dotKey);
+    }
+  }, [clickToPlay, guitarReady, audioLoading, enableAudio, flashDotKey]);
 
   // ── Interval labels (always computed; root = tonic if known, else bass) ───
 
@@ -450,8 +481,9 @@ export const Fretboard = forwardRef<FretboardHandle, FretboardProps>(function Fr
                 >
                   <th
                     scope="row"
-                    className={`relative box-border overflow-visible border-r border-gray-400 px-0 py-0 font-mono text-[11px] leading-tight dark:border-gray-600 ${row.isOpen && highlightedOpenTunes?.has(row.tune) ? 'ring-2 ring-inset ring-white' : ''}`}
+                    className={`relative box-border overflow-visible border-r border-gray-400 px-0 py-0 font-mono text-[11px] leading-tight dark:border-gray-600 ${row.isOpen && highlightedOpenTunes?.has(row.tune) ? 'ring-2 ring-inset ring-white' : ''}${clickToPlay && row.isOpen ? ' cursor-pointer' : ''}`}
                     style={isColored ? { backgroundColor: openFill } : undefined}
+                    onClick={row.isOpen ? () => handleClickPlay({ fret: 0, notePc: row.notePc ?? 0, midi: row.midi, scaleDeg: row.scaleDeg, chordDeg: row.chordDeg, noteName: row.noteName ?? row.tune, explicitLabel: null, dotKey: `${row.tune}:0`, secondary: false, highlight: false, playSeq: null }) : undefined}
                   >
                     <span className={`flex h-12 flex-col items-center justify-center gap-0.5 ${isColored ? 'text-white' : 'text-gray-500 dark:text-gray-400'}`}>
                       {row.tune}
@@ -470,9 +502,9 @@ export const Fretboard = forwardRef<FretboardHandle, FretboardProps>(function Fr
                     return (
                       <td
                         key={fret}
-                        className={`relative box-border h-12 border-r border-gray-300 px-0 dark:border-gray-700 ${isLast ? 'border-r-0' : ''}${warpBorder}`}
+                        className={`relative box-border h-12 border-r border-gray-300 px-0 dark:border-gray-700 ${isLast ? 'border-r-0' : ''}${warpBorder}${clickToPlay && dot ? ' cursor-pointer' : ''}`}
                         onMouseEnter={() => { setHoveredCell({ tune: row.tune, fret }); onCellHover?.({ tune: row.tune, fret }); }}
-                        onClick={() => onCellClick?.(row.tune, fret)}
+                        onClick={() => { onCellClick?.(row.tune, fret); handleClickPlay(dot); }}
                       >
                         <div className="pointer-events-none absolute inset-x-0 top-1/2 z-0 h-[2px] -translate-y-1/2 bg-gray-400 dark:bg-gray-600" aria-hidden />
                         {showGhostPreview && !dot && hoveredCell?.tune === row.tune && hoveredCell?.fret === fret && (() => {
@@ -502,7 +534,7 @@ export const Fretboard = forwardRef<FretboardHandle, FretboardProps>(function Fr
                           );
                         })()}
                         {dot && (() => {
-                          const isLit = dot.highlight || playingDotKeys.has(dot.dotKey)
+                          const isLit = dot.highlight || playingDotKeys.has(dot.dotKey) || clickFlashKeys.has(dot.dotKey)
                             || (dot.scaleDeg != null && highlightDegreeSet.has(dot.scaleDeg));
                           if (dot.secondary) {
                             return (
@@ -593,6 +625,7 @@ export const Fretboard = forwardRef<FretboardHandle, FretboardProps>(function Fr
             </tr>
           </tbody>
         </table>
+
       </div>
   );
 });

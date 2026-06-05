@@ -49,8 +49,8 @@ const ChordSearchCombobox = forwardRef<ChordSearchComboboxHandle, ChordSearchCom
 
     const displayLabel = useMemo(() => {
       if (!selectedOption) return 'Custom';
-      return selectedOption.label;
-    }, [selectedOption]);
+      return rootName + selectedOption.suffix;
+    }, [selectedOption, rootName]);
 
     const parsedQuery = useMemo(() => parseChordSearchCommand(query), [query]);
 

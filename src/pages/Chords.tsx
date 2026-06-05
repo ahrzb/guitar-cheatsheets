@@ -134,6 +134,7 @@ export default function Chords() {
           labelMode={labelKind === 'notes' ? 'pitch' : 'interval'}
           showPlayButton={false}
           showGhostPreview={false}
+          clickToPlay
         >
           {SIX_STRING_HCV_TUNES.map(tune => {
             const openMidi     = VOICING_OPEN_MIDIS[tune] ?? 0;

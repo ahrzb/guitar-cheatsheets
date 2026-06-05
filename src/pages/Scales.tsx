@@ -419,6 +419,7 @@ export default function Scales() {
             showWarps
             play="custom"
             showPlayButton={false}
+            clickToPlay
             colorMode="interval"
             labelMode={labelKind === 'notes' ? 'pitch' : 'scale'}
             highlightDegrees={hoveredChordDegrees}

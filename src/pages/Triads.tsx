@@ -112,6 +112,7 @@ function ShapeCard({ shape }: { shape: VoicingShape }) {
         labelMode="interval"
         showPlayButton={false}
         showGhostPreview={false}
+        clickToPlay
       >
         {stringIndices.map(si => {
           const tune = VOICING_STRING_NAMES[si]!;
