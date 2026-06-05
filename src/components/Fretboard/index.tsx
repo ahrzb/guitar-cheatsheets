@@ -13,7 +13,7 @@
  *   chordDegree — chord degrees (available when chordQuality is set)
  */
 
-import { forwardRef, useCallback, useImperativeHandle, useMemo, useRef, useState, type ReactNode } from 'react';
+import { forwardRef, useCallback, useImperativeHandle, useMemo, useState, type ReactNode } from 'react';
 import { PITCH_CLASS_HEX } from '../../utils/musicDegrees';
 import { midiToScientificNote, PITCH_CLASS_NAMES } from '../../utils/noteLabel';
 import type { ColorBy } from '../../types/colorMode';

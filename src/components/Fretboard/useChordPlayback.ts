@@ -73,7 +73,9 @@ export function useChordPlayback({
   // Keep a ref to latest values so handlePlay / handlePlayChord don't need to be
   // recreated on every render.
   const playStateRef = useRef({ playableRows, playSequence, play, rows, midiMap });
-  playStateRef.current = { playableRows, playSequence, play, rows, midiMap };
+  useEffect(() => {
+    playStateRef.current = { playableRows, playSequence, play, rows, midiMap };
+  });
 
   const canPlay = play !== undefined && guitarReady && playSequence !== null && canPlayGuitarPhrase(playSequence);
 

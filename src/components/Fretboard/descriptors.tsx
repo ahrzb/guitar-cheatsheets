@@ -48,7 +48,7 @@ export type NoteProps = {
   playSeq?: number;
 };
 
-export function Note(_: NoteProps): null { return null; }
+export function Note(_: NoteProps): null { return null; } // eslint-disable-line @typescript-eslint/no-unused-vars
 // Stable displayName used for HMR-safe type checks (reference equality breaks on hot reload).
 Note.displayName = 'HCV.Note';
 
@@ -58,10 +58,12 @@ export type StringProps = {
   children?: ReactNode;
 };
 
-function FretString(_: StringProps): null { return null; }
+function FretString(_: StringProps): null { return null; } // eslint-disable-line @typescript-eslint/no-unused-vars
 FretString.displayName = 'HCV.String';
 export { FretString as String };
 
 // HMR-safe helpers: compare by displayName so reference identity never matters.
+// eslint-disable-next-line react-refresh/only-export-components
 export const isNote       = (t: unknown): boolean => typeof t === 'function' && (t as { displayName?: string }).displayName === 'HCV.Note';
+// eslint-disable-next-line react-refresh/only-export-components
 export const isFretString = (t: unknown): boolean => typeof t === 'function' && (t as { displayName?: string }).displayName === 'HCV.String';
