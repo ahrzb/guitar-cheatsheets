@@ -30,7 +30,7 @@ export type ChordSearchComboboxHandle = {
 };
 
 const ChordSearchCombobox = forwardRef<ChordSearchComboboxHandle, ChordSearchComboboxProps>(
-  function ChordSearchCombobox({ value, rootName, options, onPick, containerClassName = 'relative w-full min-w-0 max-w-full' }, ref) {
+  function ChordSearchCombobox({ value, options, onPick, containerClassName = 'relative w-full min-w-0 max-w-full' }, ref) {
     const [open, setOpen] = useState(false);
     const [query, setQuery] = useState('');
     const [highlight, setHighlight] = useState(0);
@@ -49,8 +49,8 @@ const ChordSearchCombobox = forwardRef<ChordSearchComboboxHandle, ChordSearchCom
 
     const displayLabel = useMemo(() => {
       if (!selectedOption) return 'Custom';
-      return rootName + selectedOption.suffix;
-    }, [selectedOption, rootName]);
+      return selectedOption.label;
+    }, [selectedOption]);
 
     const parsedQuery = useMemo(() => parseChordSearchCommand(query), [query]);
 

@@ -1,6 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Fretboard, Note as FretboardNote, String as FretboardString } from '../components/Fretboard';
 import { PITCH_CLASS_NAMES } from '../utils/noteLabel';
+import { groupLabelToSlug, slugToGroupLabel, slugToStringSet, stringSetToSlug } from '../utils/urlState';
 import {
   enumerateVoicingShapes,
   placeVoicingShapeOnNeck,
@@ -131,10 +133,39 @@ function ShapeCard({ shape }: { shape: VoicingShape }) {
 // ─── Shapes page ──────────────────────────────────────────────────────────────
 
 export default function Triads() {
-  const [groupIdx,    setGroupIdx]    = useState(0);
-  const [stringSet,   setStringSet]   = useState<StringSet>('G–B–e');
+  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+
+  const [groupIdx, setGroupIdx] = useState(() => {
+    const groupSlug = searchParams.get('group');
+    if (groupSlug) {
+      const label = slugToGroupLabel(groupSlug);
+      if (label) {
+        const idx = CHORD_GROUPS.findIndex(g => g.label === label);
+        if (idx !== -1) return idx;
+      }
+    }
+    return 0;
+  });
+
+  const [stringSet, setStringSet] = useState<StringSet>(() => {
+    const strSlug = searchParams.get('strings');
+    if (strSlug) {
+      const set = slugToStringSet(strSlug);
+      if (set && (STRING_SETS as readonly string[]).includes(set)) return set as StringSet;
+    }
+    return 'G–B–e';
+  });
 
   const group = CHORD_GROUPS[groupIdx]!;
+
+  // ── URL sync ──────────────────────────────────────────────────────────────
+  useEffect(() => {
+    const groupSlug = groupLabelToSlug(group.label);
+    const strSlug = stringSetToSlug(stringSet);
+    navigate(`/triads?group=${groupSlug}&strings=${strSlug}`, { replace: true });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [groupIdx, stringSet]);
 
   // For each chord type in the selected category, pre-compute shapes for the selected string set
   const chordShapes = useMemo(

@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Fretboard, Note as FretboardNote, String as FretboardString, type FretboardHandle } from '../components/Fretboard';
 import ChordSearchCombobox, { type ChordSearchComboboxHandle } from '../components/ChordSearchCombobox';
 import ChordDegreePicker from '../components/ChordDegreePicker';
 import FretboardLabelModeToggle from '../components/FretboardLabelModeToggle';
 import { PITCH_CLASS_NAMES } from '../utils/noteLabel';
 import { FLAT_CHORD_OPTIONS, chordOptionByValue, resolveChordKey } from '../data/chordCatalog';
+import { noteToSlug, slugToPc, stepsToParam, paramToSteps } from '../utils/urlState';
 import { VOICING_OPEN_MIDIS, SIX_STRING_HCV_TUNES } from '../utils/voicingEnumerator';
 
 // Default: A minor
@@ -12,8 +14,22 @@ const DEFAULT_TONIC  = 9;            // A
 const DEFAULT_STEPS  = [0, 3, 7];    // minor triad
 
 export default function Chords() {
-  const [tonicPitchClass, setTonicPitchClass] = useState(DEFAULT_TONIC);
-  const [activeIntervals, setActiveIntervals]  = useState<ReadonlySet<number>>(new Set(DEFAULT_STEPS));
+  const { quality: qualitySlug, root: rootSlug } = useParams<{ quality?: string; root?: string }>();
+  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+
+  const [tonicPitchClass, setTonicPitchClass] = useState(() => slugToPc(rootSlug ?? '') ?? DEFAULT_TONIC);
+  const [activeIntervals, setActiveIntervals] = useState<ReadonlySet<number>>(() => {
+    if (qualitySlug === 'custom') {
+      const stepsParam = searchParams.get('steps');
+      return stepsParam ? paramToSteps(stepsParam) : new Set(DEFAULT_STEPS);
+    }
+    if (qualitySlug) {
+      const opt = chordOptionByValue.get(qualitySlug);
+      if (opt) return new Set(opt.steps);
+    }
+    return new Set(DEFAULT_STEPS);
+  });
   const [labelKind, setLabelKind]              = useState<'degrees' | 'notes'>('degrees');
 
   const fretboardRef = useRef<FretboardHandle>(null);
@@ -49,6 +65,18 @@ export default function Chords() {
   const onPickRoot = useCallback((pc: number) => {
     setTonicPitchClass(pc);
   }, []);
+
+  // ── URL sync ──────────────────────────────────────────────────────────────
+
+  useEffect(() => {
+    const rootNoteSlug = noteToSlug(PITCH_CLASS_NAMES[tonicPitchClass] ?? 'A');
+    if (resolvedKey === null) {
+      navigate(`/chords/custom/${rootNoteSlug}?steps=${stepsToParam(activeIntervals)}`, { replace: true });
+    } else {
+      navigate(`/chords/${resolvedKey}/${rootNoteSlug}`, { replace: true });
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tonicPitchClass, resolvedKey, activeIntervals]);
 
   // ── Keyboard shortcuts ────────────────────────────────────────────────────
 

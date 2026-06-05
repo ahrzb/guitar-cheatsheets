@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useGuitarAudio } from '../audio/useGuitarAudio';
 import { ELECTRIC_GUITAR_HIGH_MIDI, ELECTRIC_GUITAR_LOW_MIDI } from '../audio/electricGuitar';
 import { playGuitarPhrase } from '../audio/guitarPhrase';
@@ -24,6 +25,7 @@ import {
   intervalToDegreeMap,
 } from '../utils/earTrainingDegree';
 import { PITCH_CLASS_NAMES } from '../utils/noteLabel';
+import { noteToSlug, resolveScaleId, scaleIdToSlug, slugToPc } from '../utils/urlState';
 
 function emptyAnswerSlots(): (FretboardAnswerEntry | null)[] {
   return Array.from({ length: EAR_TRAINING_PHRASE_QUARTERS }, () => null);
@@ -36,8 +38,13 @@ const BPM_FOR_SECOND_DURATIONS = 60;
 
 export default function EarTraining() {
   const { ready, loadError } = useGuitarAudio();
+  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
 
-  const [bpm, setBpm] = useState(DEFAULT_BPM);
+  const [bpm, setBpm] = useState(() => {
+    const v = Number.parseInt(searchParams.get('bpm') ?? '', 10);
+    return Number.isFinite(v) && v >= 40 && v <= 140 ? v : DEFAULT_BPM;
+  });
   const [currentMotif, setCurrentMotif] = useState<MelodicMotif | null>(null);
   const [showAnswer, setShowAnswer] = useState(false);
   const [answerSlots, setAnswerSlots] = useState<(FretboardAnswerEntry | null)[]>(emptyAnswerSlots);
@@ -46,13 +53,26 @@ export default function EarTraining() {
     'idle' | 'correct' | 'wrong' | 'length_mismatch'
   >('idle');
 
-  const [tonicPc, setTonicPc] = useState(9);
-  const [scaleId, setScaleId] = useState<EarTrainingScaleId>('major');
+  const [tonicPc, setTonicPc] = useState(() => slugToPc(searchParams.get('tonic') ?? '') ?? 9);
+  const [scaleId, setScaleId] = useState<EarTrainingScaleId>(() => {
+    const slug = searchParams.get('scale') ?? '';
+    const canonical = resolveScaleId(slug);
+    const preset = EAR_TRAINING_SCALE_PRESETS.find(p => p.id === canonical);
+    return preset?.id ?? 'major';
+  });
 
   const activeScale = useMemo(
     () => EAR_TRAINING_SCALE_PRESETS.find((p) => p.id === scaleId) ?? EAR_TRAINING_SCALE_PRESETS[0],
     [scaleId],
   );
+
+  // ── URL sync ──────────────────────────────────────────────────────────────
+  useEffect(() => {
+    const tonicSlug = noteToSlug(PITCH_CLASS_NAMES[tonicPc] ?? 'A');
+    const scaleSlug = scaleIdToSlug(scaleId);
+    navigate(`/ear?scale=${scaleSlug}&tonic=${tonicSlug}&bpm=${bpm}`, { replace: true });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tonicPc, scaleId, bpm]);
 
   const allowedMidiSet = useMemo(
     () =>

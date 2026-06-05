@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useGuitarAudio } from '../audio/useGuitarAudio';
 import FretboardLabelModeToggle from '../components/FretboardLabelModeToggle';
 import ScaleAndDegreePicker from '../components/ScaleAndDegreePicker';
@@ -13,6 +14,16 @@ import {
   catalogKeyForActiveSteps,
   findScale,
 } from '../data/scaleHierarchy';
+import {
+  findPickerKeyByScaleId,
+  noteToSlug,
+  paramToSteps,
+  pickerKeyToScaleId,
+  resolveScaleId,
+  scaleIdToSlug,
+  slugToPc,
+  stepsToParam,
+} from '../utils/urlState';
 import { useFavoriteScales } from '../hooks/useFavoriteScales';
 import {
   buildScaleFromHierarchy,
@@ -60,19 +71,34 @@ function buildOverview(
 }
 
 export default function Scales() {
-  const [degreeSets, setDegreeSets] = useState(() =>
-    degreeSetsFromScale(
+  const { scaleId: scaleSlug, tonic: tonicSlug } = useParams<{ scaleId?: string; tonic?: string }>();
+  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+
+  const [degreeSets, setDegreeSets] = useState(() => {
+    if (scaleSlug === 'custom') {
+      const stepsParam = searchParams.get('steps');
+      const steps = stepsParam ? paramToSteps(stepsParam) : new Set([0, 2, 3, 5, 7, 8, 10]);
+      steps.add(0);
+      return { active: steps, context: new Set<number>() };
+    }
+    if (scaleSlug) {
+      const canonicalId = resolveScaleId(scaleSlug);
+      const pickerKey = findPickerKeyByScaleId(canonicalId);
+      if (pickerKey) return degreeSetsFromScale(buildScaleFromPickerKey(pickerKey));
+    }
+    return degreeSetsFromScale(
       buildScaleFromHierarchy(
         findScale(DEFAULT_PICKER.familyId, DEFAULT_PICKER.branchId, DEFAULT_PICKER.scaleId),
         DEFAULT_PICKER,
       ),
-    ),
-  );
+    );
+  });
   const activeSteps = degreeSets.active;
   const contextSteps = degreeSets.context;
   const [labelKind, setLabelKind] = useState<'degrees' | 'notes'>('degrees');
   const [twoStringSort, setTwoStringSort] = useState<TwoStringPatternSortMode>('degree');
-  const [tonicPitchClass, setTonicPitchClass] = useState(9);
+  const [tonicPitchClass, setTonicPitchClass] = useState(() => slugToPc(tonicSlug ?? '') ?? 9);
   const { ready: guitarReady } = useGuitarAudio();
   const { favorites, toggleFavorite } = useFavoriteScales();
   const scaleSearchRef = useRef<ScaleSearchComboboxHandle>(null);
@@ -141,6 +167,23 @@ export default function Scales() {
     () => catalogKeyForActiveSteps(FLAT_SCALE_OPTIONS, activeSteps),
     [activeSteps],
   );
+
+  // ── URL sync: push tonic + scale into the address bar whenever they change ──
+  useEffect(() => {
+    const noteSlug = noteToSlug(PITCH_CLASS_NAMES[tonicPitchClass] ?? 'A');
+    if (resolvedCatalogKey === null) {
+      // Custom interval set → encode steps as search param
+      navigate(
+        `/scales/custom/${noteSlug}?steps=${stepsToParam(activeSteps)}`,
+        { replace: true },
+      );
+    } else {
+      const scaleId = pickerKeyToScaleId(resolvedCatalogKey);
+      const slug = scaleIdToSlug(scaleId);
+      navigate(`/scales/${slug}/${noteSlug}`, { replace: true });
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tonicPitchClass, resolvedCatalogKey, activeSteps]);
 
   const twoStringSection = useMemo(() => {
     const dIdx = matchDiatonicModeIndex(activeSteps);

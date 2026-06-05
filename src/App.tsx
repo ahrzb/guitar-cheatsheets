@@ -175,7 +175,6 @@ export default function App() {
                 className={navClass}
                 title={label}
                 aria-label={label}
-                end
                 onClick={() => {
                   if (window.matchMedia('(max-width: 767.98px)').matches) setOpen(false);
                 }}
@@ -201,7 +200,11 @@ export default function App() {
         <Routes>
           <Route path="/" element={<Navigate to="/scales" replace />} />
           <Route path="/scales" element={<Scales />} />
+          <Route path="/scales/:scaleId" element={<Scales />} />
+          <Route path="/scales/:scaleId/:tonic" element={<Scales />} />
           <Route path="/chords" element={<Chords />} />
+          <Route path="/chords/:quality" element={<Chords />} />
+          <Route path="/chords/:quality/:root" element={<Chords />} />
           <Route path="/triads" element={<Triads />} />
           <Route path="/ear" element={<EarTraining />} />
           <Route path="/help/hotkeys" element={<HotkeysHelp />} />
