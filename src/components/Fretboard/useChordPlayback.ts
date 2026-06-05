@@ -1,6 +1,7 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { canPlayGuitarPhrase, playGuitarPhrase } from '../../audio/guitarPhrase';
 import { ELECTRIC_GUITAR_LOW_MIDI, ELECTRIC_GUITAR_HIGH_MIDI } from '../../audio/electricGuitar';
+import { useGuitarAudio } from '../../audio/useGuitarAudio';
 import { PLAY_BPM, PLAY_NOTE_BEATS, PLAY_GAP_BEATS, CHORD_BEATS } from './musicData';
 import type { RowData } from './buildChordRows';
 
@@ -29,6 +30,7 @@ export function useChordPlayback({
   midiMap,
   guitarReady,
 }: UseChordPlaybackProps): UseChordPlaybackResult {
+  const { enableAudio, loading: audioLoading } = useGuitarAudio();
   const [playingDotKeys, setPlayingDotKeys] = useState<ReadonlySet<string>>(new Set());
   const playGenRef    = useRef(0);
   const cancelPlayRef = useRef<(() => void) | null>(null);
@@ -80,6 +82,7 @@ export function useChordPlayback({
   const canPlay = play !== undefined && guitarReady && playSequence !== null && canPlayGuitarPhrase(playSequence);
 
   const handlePlay = useCallback(() => {
+    if (!guitarReady && !audioLoading) { void enableAudio(); return; }
     const { playSequence: seq, playableRows: prows, play: mode } = playStateRef.current;
     if (!seq || !canPlayGuitarPhrase(seq)) return;
     cancelPlayRef.current?.();
@@ -118,7 +121,7 @@ export function useChordPlayback({
         },
       },
     });
-  }, []);
+  }, [guitarReady, audioLoading, enableAudio]);
 
   /**
    * Arpeggiate a chord defined by scale degree labels (e.g. ['1','3','5']).
@@ -127,6 +130,7 @@ export function useChordPlayback({
    * Highlights every dot sharing the same pitch class when each step sounds.
    */
   const handlePlayChord = useCallback((scaleDegrees: string[]) => {
+    if (!guitarReady && !audioLoading) { void enableAudio(); return; }
     const { rows: currentRows, midiMap: currentMidiMap } = playStateRef.current;
     const degreeSet = new Set(scaleDegrees);
 
@@ -186,13 +190,14 @@ export function useChordPlayback({
         },
       },
     });
-  }, []);
+  }, [guitarReady, audioLoading, enableAudio]);
 
   /**
    * Arpeggiate specific (tune, fret) positions on the fretboard.
    * Used by the Chords page to play a specific voicing cluster.
    */
   const handlePlayFrets = useCallback((fretsToPlay: Array<{ tune: string; fret: number }>) => {
+    if (!guitarReady && !audioLoading) { void enableAudio(); return; }
     const { rows: currentRows, midiMap: currentMidiMap } = playStateRef.current;
     const targetKeys = new Set(fretsToPlay.map(f => `${f.tune}:${f.fret}`));
 
@@ -243,7 +248,7 @@ export function useChordPlayback({
         },
       },
     });
-  }, []);
+  }, [guitarReady, audioLoading, enableAudio]);
 
   useEffect(() => {
     return () => {

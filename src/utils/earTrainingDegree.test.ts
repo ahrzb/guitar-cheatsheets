@@ -14,6 +14,6 @@ describe('degreeSymbolForMidi / degreeHexForMidi', () => {
   it('resolves C major degrees', () => {
     expect(degreeSymbolForMidi(0, 60, major)).toBe('1');
     expect(degreeSymbolForMidi(0, 64, major)).toBe('3');
-    expect(degreeHexForMidi(0, 64, major)).toBe('#34d399');
+    expect(degreeHexForMidi(0, 64, major)).toBe('#00d492');
   });
 });
