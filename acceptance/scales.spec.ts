@@ -27,7 +27,7 @@ test('SC-02: Scale search opens and filters', async ({ page }) => {
 test('SC-03: Scale search with tonic prefix', async ({ page }) => {
   await page.locator('button[aria-haspopup="listbox"]').click();
   await page.locator('#scale-search-filter').fill('F#m');
-  await expect(page.locator('text=Root → F#')).toBeVisible();
+  await expect(page.locator('text=Root → F#').first()).toBeVisible();
 });
 
 // SC-04: Degree chip toggle (active ↔ context ↔ off)
