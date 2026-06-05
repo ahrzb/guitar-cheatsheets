@@ -98,28 +98,28 @@ export default function Chords() {
   return (
     <div className="w-full min-w-0 max-w-full space-y-5">
 
-      {/* ── Chord search combobox ── */}
-      <div className="flex w-full min-w-0 flex-wrap items-center gap-2">
-        <div className="min-w-0 flex-1 basis-[12rem]">
-          <ChordSearchCombobox
-            ref={comboboxRef}
-            value={resolvedKey}
-            rootName={rootName}
-            options={FLAT_CHORD_OPTIONS}
-            onPick={onChordPick}
-          />
+      {/* ── Combobox + degree picker (grouped like the scales page) ── */}
+      <div className="flex w-full min-w-0 flex-col gap-2">
+        <div className="flex w-full min-w-0 flex-wrap items-center gap-2">
+          <div className="min-w-0 flex-1 basis-[12rem]">
+            <ChordSearchCombobox
+              ref={comboboxRef}
+              value={resolvedKey}
+              rootName={rootName}
+              options={FLAT_CHORD_OPTIONS}
+              onPick={onChordPick}
+            />
+          </div>
+          <FretboardLabelModeToggle variant="minimal" value={labelKind} onChange={setLabelKind} />
         </div>
-        <FretboardLabelModeToggle variant="minimal" value={labelKind} onChange={setLabelKind} />
+        <ChordDegreePicker
+          activeSteps={activeIntervals}
+          onToggleStep={onToggleStep}
+          onTransposeKey={onTransposeKey}
+          onPickRoot={onPickRoot}
+          tonicPitchClass={tonicPitchClass}
+        />
       </div>
-
-      {/* ── Degree picker ── */}
-      <ChordDegreePicker
-        activeSteps={activeIntervals}
-        onToggleStep={onToggleStep}
-        onTransposeKey={onTransposeKey}
-        onPickRoot={onPickRoot}
-        tonicPitchClass={tonicPitchClass}
-      />
 
       {/* ── Fretboard ── */}
       <section aria-label={rootName + (chordOptionByValue.get(resolvedKey ?? '')?.suffix ?? '') + ' chord tones on fretboard'}>

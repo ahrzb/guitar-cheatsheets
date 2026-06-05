@@ -154,11 +154,6 @@ const ChordSearchCombobox = forwardRef<ChordSearchComboboxHandle, ChordSearchCom
                 onKeyDown={onSearchKeyDown}
                 className="w-full rounded-lg border border-stone-200 bg-white px-3 py-2 text-sm text-stone-900 placeholder:text-stone-400 shadow-inner focus:border-stone-400 focus:outline-none focus:ring-2 focus:ring-stone-900/10 dark:border-stone-600 dark:bg-gray-950 dark:text-stone-100 dark:placeholder:text-stone-500 dark:focus:border-stone-500 dark:focus:ring-stone-100/15"
               />
-              {parsedQuery.rootLabel != null && (
-                <p className="mt-1.5 px-1 text-[11px] text-sky-700 dark:text-sky-400">
-                  {'Root -> ' + parsedQuery.rootLabel + '; pick a quality to apply both.'}
-                </p>
-              )}
             </div>
             <ul id={listId} role="listbox" aria-label="Chord results" className="max-h-72 overflow-auto py-1">
               {filtered.length === 0 && (
@@ -169,6 +164,14 @@ const ChordSearchCombobox = forwardRef<ChordSearchComboboxHandle, ChordSearchCom
               {filtered.map((opt, i) => {
                 const prev = filtered[i - 1];
                 const showGroup = i === 0 || (prev != null && opt.groupLabel !== prev.groupLabel);
+                const tonicHint = parsedQuery.rootLabel != null ? (
+                  <span className="mt-1.5 block text-[11px] leading-snug text-sky-700 dark:text-sky-400">
+                    {'Root → ' + parsedQuery.rootLabel + '; also selects this chord.'}
+                  </span>
+                ) : null;
+                const pickAria = parsedQuery.rootLabel != null
+                  ? opt.label + '. Sets root to ' + parsedQuery.rootLabel + ' and this chord.'
+                  : undefined;
                 return (
                   <li key={opt.value} className="list-none">
                     {showGroup && (
@@ -180,6 +183,7 @@ const ChordSearchCombobox = forwardRef<ChordSearchComboboxHandle, ChordSearchCom
                       type="button"
                       role="option"
                       aria-selected={value === opt.value}
+                      aria-label={pickAria}
                       className={
                         'flex w-full items-start gap-2 px-3 py-2.5 text-left transition-colors ' +
                         (i === highlight ? 'bg-stone-100 dark:bg-gray-800' : 'hover:bg-stone-50 dark:hover:bg-gray-800/80')
@@ -195,6 +199,7 @@ const ChordSearchCombobox = forwardRef<ChordSearchComboboxHandle, ChordSearchCom
                         <span className="mt-1 block">
                           <ScaleDegreeChips steps={opt.steps} />
                         </span>
+                        {tonicHint}
                       </span>
                     </button>
                   </li>
